@@ -1,0 +1,181 @@
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+    <title>Trường THPT Số 1 Tư Nghĩa 3D — 12A08 K43 · 2026</title>
+    <meta
+      name="description"
+      content="Khám phá khuôn viên 3D tương tác Trường THPT Số 1 Tư Nghĩa (366 Nguyễn Huệ, TT. La Hà, Quảng Ngãi) — Phiên bản Họp lớp 12A08 – K43 · 2026."
+    />
+    <meta name="theme-color" content="#1d4ed8" />
+    <meta property="og:type" content="website" />
+    <meta property="og:locale" content="vi_VN" />
+    <meta property="og:site_name" content="THPT Số 1 Tư Nghĩa 3D" />
+    <meta property="og:title" content="Trường THPT Số 1 Tư Nghĩa 3D — 12A08 K43 · 2026" />
+    <meta
+      property="og:description"
+      content="Đi dạo 3D trực tiếp trong khuôn viên Trường THPT Số 1 Tư Nghĩa (366 Nguyễn Huệ, TT. La Hà, Quảng Ngãi) — Cổng Nguyễn Huệ, Sân cờ, Nhà Đa Năng, Hồ Bơi và Lớp 12A08 – K43."
+    />
+    <meta property="og:url" content="https://vietvo371.github.io/thpt-so1-tunghia-3d/" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="Trường THPT Số 1 Tư Nghĩa 3D — 12A08 K43 · 2026" />
+    <meta
+      name="twitter:description"
+      content="Khám phá mô hình 3D tương tác Trường THPT Số 1 Tư Nghĩa — 12A08 K43 · 2026."
+    />
+    <link
+      rel="icon"
+      type="image/svg+xml"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='30' fill='%231d4ed8' stroke='%23facc15' stroke-width='4'/%3E%3Ctext x='32' y='41' text-anchor='middle' font-family='sans-serif' font-weight='900' font-size='26' fill='%23fef08a'%3E50%3C/text%3E%3C/svg%3E"
+    />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800;900&display=swap"
+      rel="stylesheet"
+    />
+  </head>
+  <body>
+    <div id="scene-root"></div>
+    <div id="camera-flash" class="camera-flash"></div>
+
+    <div id="hud" class="hud">
+      <!-- TOP BAR -->
+      <div class="hud-top">
+        <div class="tl-cluster">
+          <div class="tl-row">
+            <div class="minimap-ring">
+              <canvas id="minimap-canvas" width="112" height="112"></canvas>
+              <span class="minimap-n">B</span>
+              <button id="btn-mute" class="minimap-mute" title="Bật/Tắt âm thanh">🔊</button>
+            </div>
+
+            <div class="tl-stack">
+              <div class="glass-pill school-pill">
+                <div class="school-name">🏫 THPT SỐ 1 TƯ NGHĨA 3D</div>
+                <div class="school-sub">366 Nguyễn Huệ · TT. La Hà · <span id="hud-floor">Khuôn viên trường</span></div>
+              </div>
+
+              <button id="btn-mood" class="glass-pill mood-pill" title="Bấm đổi ánh sáng: Nắng đẹp / Chiều vàng / Đêm hội trại">
+                <span id="hud-mood-icon">☀️</span>
+                <div class="mood-mid">
+                  <strong id="hud-clock">09:30</strong>
+                  <span id="hud-mood-label">Nắng đẹp Quảng Ngãi</span>
+                </div>
+                <span class="mood-temp" id="hud-temp">30°C</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="quest-wrap">
+            <button id="btn-quest-toggle" class="glass-pill quest-chip" aria-expanded="false" title="Mở / thu gọn nhiệm vụ khám phá trường">
+              <span>🎒</span>
+              <span class="quest-chip-label">Khám phá</span>
+              <strong id="q-chip-summary">0/8</strong>
+              <span id="q-chip-caret" class="quest-caret">▾</span>
+            </button>
+
+            <div id="quest-card" class="glass-card quest-card collapsed">
+              <div class="quest-title">🎒 Khám phá THPT Số 1 Tư Nghĩa (12A08 – K43 · 2026)</div>
+              <button id="q-spots" class="q-row">
+                <span id="q-check-spots">☐</span>
+                <span>Check-in 8 góc thật của trường (<strong id="q-count-spots">0/8</strong>)</span>
+              </button>
+              <button id="q-quiz" class="q-row">
+                <span id="q-check-quiz">☐</span>
+                <span>Trắc nghiệm 50 năm trường (<strong id="q-count-quiz">0/5</strong>)</span>
+              </button>
+              <button id="q-photo" class="q-row">
+                <span id="q-check-photo">☐</span>
+                <span>Chụp ảnh lưu niệm 3D (<strong id="q-count-photo">0/1</strong>)</span>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Top-Right Action Pills -->
+        <div class="tr-cluster">
+          <button id="btn-flycam" class="glass-pill act-pill" title="Xem góc Flycam toàn cảnh trường (V)">
+            <span>🚁</span><span>Flycam</span>
+          </button>
+          <button id="btn-map" class="glass-pill act-pill" title="Dịch chuyển nhanh 8 điểm thật trong trường (M)">
+            <span>🗺️</span><span>Sơ đồ trường</span>
+          </button>
+          <button id="btn-drum" class="glass-pill act-pill" title="Gióng hồi trống trường (T)">
+            <span>🥁</span><span>Trống trường</span>
+          </button>
+          <button id="btn-album" class="glass-pill act-pill" title="Xem & tải ảnh đã chụp">
+            <span>🖼️</span><span>Kỷ yếu (<strong id="hud-photo-count">0</strong>)</span>
+          </button>
+          <button id="btn-quiz" class="glass-pill act-pill" title="Trắc nghiệm 50 năm Tư Nghĩa 1">
+            <span>❓</span><span>Quiz 50 năm</span>
+          </button>
+          <button id="btn-quality" class="glass-pill act-pill quality-pill" title="Đổi chất lượng đồ họa: Chuẩn (60 FPS) / Mượt / Cao">
+            <span id="hud-quality-icon">⚡</span>
+            <span id="hud-quality-label">Chuẩn</span>
+            <span id="hud-fps" class="fps-badge">-- FPS</span>
+          </button>
+          <button id="btn-clean" class="glass-pill act-pill clean-toggle-pill" title="Ẩn giao diện ngắm toàn cảnh kiến trúc (H)">
+            <span>✨</span><span>Ẩn UI</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Toasts & Proximity Discovery Prompt -->
+      <div id="toast-bar" class="toast-bar"></div>
+
+      <button id="interact-prompt" class="interact-prompt hidden">
+        ✨ Nhấn <kbd>E</kbd> hoặc bấm khám phá: <strong id="interact-label">...</strong>
+      </button>
+
+      <!-- BOTTOM BAR -->
+      <div class="hud-bottom">
+        <div class="bl-cluster">
+          <div id="joystick-zone" class="joystick-base" title="Kéo để di chuyển">
+            <div id="joystick-knob" class="joystick-knob"></div>
+          </div>
+        </div>
+
+        <div class="bc-cluster">
+          <div id="controls-tip" class="controls-tip">
+            <strong>WASD</strong> đi bộ · <strong>Shift</strong> chạy · <strong>Kéo chuột</strong> xoay 360° · <strong>V</strong> Flycam · <strong>M</strong> Sơ đồ · <strong>F</strong> xe đạp · <strong>H</strong> Ẩn UI
+          </div>
+          <div class="watermark">Mô phỏng 3D Thực Tế Trường THPT Số 1 Tư Nghĩa · 366 Đường Nguyễn Huệ, TT. La Hà, Quảng Ngãi</div>
+        </div>
+
+        <div class="br-cluster">
+          <div class="br-col">
+            <button id="btn-drone" class="circle-btn" title="Góc nhìn Flycam toàn cảnh (V)">✥</button>
+            <button id="btn-view" class="circle-btn active" title="Góc nhìn mắt người thực tế">👁️</button>
+            <button id="btn-photo" class="circle-btn" title="Chụp ảnh lưu niệm PNG (P)">📷</button>
+          </div>
+          <button id="btn-bike" class="circle-btn bike-toggle" title="Lên / Xuống xe đạp (F)">🚶</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Subtle hover-revealing corner pill when Clean Showcase Mode (.hud-clean) is active -->
+    <div id="clean-restore-zone" class="clean-restore-zone hidden">
+      <button id="btn-show-ui" class="glass-pill clean-restore-btn" title="Hiện lại giao diện (H)">
+        <span>👁️</span><span>Hiện UI</span><kbd>H</kbd>
+      </button>
+    </div>
+
+    <!-- Modal -->
+    <div id="modal-backdrop" class="modal-backdrop hidden">
+      <div class="modal-dialog">
+        <div class="modal-head">
+          <div>
+            <h2 id="modal-title">...</h2>
+            <p id="modal-sub"></p>
+          </div>
+          <button id="modal-close" class="modal-close">✕</button>
+        </div>
+        <div id="modal-content" class="modal-content"></div>
+      </div>
+    </div>
+
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
