@@ -10,7 +10,7 @@ import {
 } from './engine/GraphicsPipeline';
 import { CampusBuilder } from './engine/CampusBuilder';
 import { CampusNatureAndLife } from './engine/CampusNatureAndLife';
-import { PlayerInput, StudentController } from './engine/StudentController';
+import { PlayerInput, StudentController, UniformStyle, ViewMode } from './engine/StudentController';
 import { CinematicTour } from './engine/CinematicTour';
 import { SchoolAudio } from './engine/SchoolAudio';
 import { CAMPUS_QUIZZES, CAMPUS_SPOTS, CampusSpot } from './data/campusData';
@@ -26,6 +26,15 @@ const tourManual = tourMode && urlParams.get('manual') === '1';
 const dprParam = parseFloat(urlParams.get('dpr') ?? '');
 const dprOverride = Number.isFinite(dprParam) && dprParam > 0 ? dprParam : undefined;
 
+function isCompactViewport(): boolean {
+  return (
+    (typeof window.matchMedia === 'function' &&
+      (window.matchMedia('(pointer: coarse)').matches || window.matchMedia('(hover: none)').matches)) ||
+    window.innerWidth <= 880 ||
+    window.innerHeight <= 500
+  );
+}
+
 function loadInitialQuality(): QualityLevel {
   if (tourMode) return 'ultra';
   const qp = urlParams.get('quality');
@@ -35,10 +44,7 @@ function loadInitialQuality(): QualityLevel {
     if (saved === 'balanced' || saved === 'smooth' || saved === 'ultra') return saved;
   } catch {}
   // Auto-select smooth 60 FPS preset on phones / touch devices for zero-lag mobile deploy
-  const isMobile =
-    (typeof window.matchMedia === 'function' && window.matchMedia('(pointer: coarse)').matches) ||
-    window.innerWidth < 820;
-  return isMobile ? 'smooth' : 'balanced';
+  return isCompactViewport() ? 'smooth' : 'balanced';
 }
 
 interface SavedPhoto {
@@ -77,6 +83,19 @@ function persist() {
 // =========================================================================
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(46, window.innerWidth / window.innerHeight, 0.25, 850);
+
+function updateCameraProjection() {
+  const aspect = window.innerWidth / Math.max(1, window.innerHeight);
+  camera.aspect = aspect;
+  if (!tourMode) {
+    // Dynamically widen vertical FOV on narrow portrait phones (aspect ~0.46 -> ~64°)
+    // so the full 4-pillar gate + 3rd-person student frame cleanly without horizontal cropping!
+    camera.fov = aspect < 0.85 ? THREE.MathUtils.clamp(46 + (0.85 - aspect) * 46, 46, 65) : 46;
+  }
+  camera.updateProjectionMatrix();
+}
+updateCameraProjection();
+
 const pipeline = new GraphicsPipeline($('scene-root'), scene, camera, loadInitialQuality(), dprOverride);
 const mats = createMaterialBank();
 const campus = new CampusBuilder(scene, mats);
@@ -87,8 +106,11 @@ const audio = new SchoolAudio();
 campus.build(tourMode ? [] : CAMPUS_SPOTS, discoveredSpots);
 nature.build(campus.colliders);
 
-// Spawn standing on Đường Nguyễn Huệ (QL1A) right outside the 4-pillar gate framing all 7 flags cleanly below HUD + 92m vista!
+// Spawn standing on Đường Nguyễn Huệ (QL1A) right outside the 4-pillar gate framing student + 7 flags + 92m vista!
 student.teleport(0, 0.04, 18.4, 0, 0.095);
+if (tourMode) {
+  student.setTourHidden(true);
+}
 
 const input: PlayerInput = {
   forward: false,
@@ -105,18 +127,79 @@ let elapsed = 0;
 let lastTime = performance.now();
 
 // =========================================================================
-// CLEAN SHOWCASE MODE (H KEY / BUTTON / ?clean=1) & COLLAPSIBLE QUEST CHIP
+// VIEW MODE & UNIFORM HELPERS
+// =========================================================================
+const VIEW_CYCLE: ViewMode[] = ['third_person', 'first_person', 'drone'];
+const VIEW_META: Record<ViewMode, { icon: string; short: string; toast: string }> = {
+  third_person: {
+    icon: '🚶',
+    short: 'Nhân vật',
+    toast: '🚶 Góc nhìn Nhân vật 3D — Thấy rõ học sinh Tư Nghĩa 1!'
+  },
+  first_person: {
+    icon: '👁️',
+    short: 'Mắt người',
+    toast: '👁️ Góc nhìn Mắt người thực tế!'
+  },
+  drone: {
+    icon: '🚁',
+    short: 'Flycam',
+    toast: '🚁 Góc nhìn Flycam Toàn Cảnh Trường!'
+  }
+};
+
+function cycleViewMode() {
+  const next = VIEW_CYCLE[(VIEW_CYCLE.indexOf(student.viewMode) + 1) % VIEW_CYCLE.length];
+  student.setViewMode(next);
+  syncHud();
+  showToast(VIEW_META[next].toast);
+}
+
+function toggleUniform() {
+  const next: UniformStyle = student.uniform === 'shirt' ? 'aodai' : 'shirt';
+  student.setUniform(next);
+  syncHud();
+  showToast(
+    next === 'aodai' ? '👗 Đồng phục Áo Dài trắng THPT Tư Nghĩa 1!' : '👔 Đồng phục Áo Sơ Mi trắng học sinh!'
+  );
+}
+
+// =========================================================================
+// CLEAN SHOWCASE MODE, MOBILE DRAWER & COLLAPSIBLE QUEST CHIP
 // =========================================================================
 let cleanMode = tourMode || urlParams.get('clean') === '1' || urlParams.get('clean') === 'true';
+let cleanHideJoy = false;
 let questExpanded = false;
+let mobileDrawerOpen = false;
+let mobileOnboardDismissed = false;
+
+function setMobileDrawer(open: boolean): void {
+  mobileDrawerOpen = open;
+  $('mobile-drawer').classList.toggle('hidden', !mobileDrawerOpen);
+  $('btn-mobile-menu').setAttribute('aria-expanded', String(mobileDrawerOpen));
+}
+
+function dismissMobileOnboard(): void {
+  if (mobileOnboardDismissed) return;
+  mobileOnboardDismissed = true;
+  $('mobile-onboard-tip').classList.add('faded');
+}
 
 function setCleanMode(enabled: boolean): void {
   cleanMode = enabled;
-  $('hud').classList.toggle('hud-clean', cleanMode);
-  $('clean-restore-zone').classList.toggle('hidden', !cleanMode);
   if (cleanMode) {
+    setMobileDrawer(false);
+    dismissMobileOnboard();
     $('toast-bar').innerHTML = '';
   }
+  $('hud').classList.toggle('hud-clean', cleanMode);
+  $('clean-restore-zone').classList.toggle('hidden', !cleanMode);
+}
+
+function setCleanHideJoy(hidden: boolean): void {
+  cleanHideJoy = hidden;
+  $('hud').classList.toggle('clean-hide-joy', cleanHideJoy);
+  $('btn-clean-joy').classList.toggle('muted-off', cleanHideJoy);
 }
 
 function setQuestExpanded(expanded: boolean): void {
@@ -127,6 +210,7 @@ function setQuestExpanded(expanded: boolean): void {
 
 function showToast(title: string, body = '') {
   if (cleanMode) return;
+  dismissMobileOnboard();
   const bar = $('toast-bar');
   const el = document.createElement('div');
   el.className = 'toast';
@@ -137,7 +221,7 @@ function showToast(title: string, body = '') {
     el.style.transition = 'opacity 0.28s ease';
     el.style.opacity = '0';
     setTimeout(() => el.remove(), 300);
-  }, 3400);
+  }, 3200);
 }
 
 // =========================================================================
@@ -147,6 +231,7 @@ const miniCanvas = $<HTMLCanvasElement>('minimap-canvas');
 const mctx = miniCanvas.getContext('2d')!;
 
 function renderMinimap() {
+  if (miniCanvas.offsetParent === null) return; // Skip canvas draw when hidden on mobile
   const w = miniCanvas.width;
   const h = miniCanvas.height;
   mctx.fillStyle = '#4e733b';
@@ -208,10 +293,10 @@ function renderMinimap() {
     mctx.fill();
   }
 
-  // Player heading arrow
+  // Player heading arrow (follows camera look direction)
   mctx.save();
   mctx.translate(cx, cy);
-  mctx.rotate(-student.yaw);
+  mctx.rotate(-student.cameraYaw);
   mctx.fillStyle = '#ef4444';
   mctx.strokeStyle = '#ffffff';
   mctx.lineWidth = 1.5;
@@ -230,10 +315,13 @@ function renderMinimap() {
 // HUD & MODALS
 // =========================================================================
 function syncHud() {
-  $('q-count-spots').textContent = `${discoveredSpots.size}/${CAMPUS_SPOTS.length}`;
-  $('q-count-quiz').textContent = `${answeredQuizzes.size}/${CAMPUS_QUIZZES.length}`;
+  const spotTxt = `${discoveredSpots.size}/${CAMPUS_SPOTS.length}`;
+  const quizTxt = `${answeredQuizzes.size}/${CAMPUS_QUIZZES.length}`;
+
+  $('q-count-spots').textContent = spotTxt;
+  $('q-count-quiz').textContent = quizTxt;
   $('q-count-photo').textContent = `${photoTaken ? 1 : 0}/1`;
-  $('q-chip-summary').textContent = `${discoveredSpots.size}/${CAMPUS_SPOTS.length}`;
+  $('q-chip-summary').textContent = spotTxt;
   $('btn-quest-toggle').classList.toggle('all-done', discoveredSpots.size >= CAMPUS_SPOTS.length);
 
   $('q-check-spots').textContent = discoveredSpots.size >= CAMPUS_SPOTS.length ? '☑' : '☐';
@@ -246,26 +334,56 @@ function syncHud() {
 
   $('hud-photo-count').textContent = String(photos.length);
 
+  // Mobile drawer counters
+  $('m-spot-count').textContent = spotTxt;
+  $('m-quiz-count').textContent = quizTxt;
+  $('m-photo-count').textContent = `${photos.length} ảnh`;
+
+  // Mood sync
   const mi = CAMPUS_MOODS[pipeline.mood];
   $('hud-mood-icon').textContent = mi.icon;
   $('hud-clock').textContent = mi.clock;
   $('hud-mood-label').textContent = mi.label;
   $('hud-temp').textContent = mi.temp;
 
+  // Quality sync (desktop + mobile drawer)
   const qi = QUALITY_PRESETS[pipeline.quality];
   $('hud-quality-icon').textContent = qi.icon;
   $('hud-quality-label').textContent = qi.shortLabel;
   $('btn-quality').title = `${qi.label} (${qi.desc}) — Bấm để đổi`;
+  $('m-quality-icon').textContent = qi.icon;
+  $('m-quality-label').textContent = `Đồ họa: ${qi.shortLabel}`;
 
+  // View mode sync (top cycle pill + bottom-right buttons)
+  const vm = VIEW_META[student.viewMode];
+  $('hud-view-icon').textContent = vm.icon;
+  $('hud-view-label').textContent = vm.short;
+  const viewBtn = $('btn-view');
+  viewBtn.textContent = vm.icon;
+  viewBtn.classList.toggle('active', student.viewMode !== 'drone');
+  viewBtn.title = `Đang ở: ${vm.short} — Bấm để đổi góc nhìn (V)`;
   $('btn-drone').classList.toggle('active', student.viewMode === 'drone');
-  $('btn-view').classList.toggle('active', student.viewMode === 'first_person');
+
+  // Uniform sync (desktop + mobile drawer)
+  const isAoDai = student.uniform === 'aodai';
+  $('hud-uniform-icon').textContent = isAoDai ? '👗' : '👔';
+  $('hud-uniform-label').textContent = isAoDai ? 'Áo dài' : 'Áo sơ mi';
+  $('m-uniform-icon').textContent = isAoDai ? '👗' : '👔';
+  $('m-uniform-val').textContent = isAoDai ? 'Áo dài' : 'Áo sơ mi';
+
+  // Bike & Audio sync
   const bk = $('btn-bike');
   bk.textContent = student.onBike ? '🚴' : '🚶';
   bk.classList.toggle('active', student.onBike);
-  $('btn-mute').textContent = audio.muted ? '🔇' : '🔊';
+
+  const muteIcon = audio.muted ? '🔇' : '🔊';
+  $('btn-mute').textContent = muteIcon;
+  $('m-mute-icon').textContent = muteIcon;
+  $('m-mute-val').textContent = audio.muted ? 'Đang tắt' : 'Đang bật';
 }
 
 function openModal(title: string, sub: string, render: (root: HTMLElement) => void) {
+  setMobileDrawer(false);
   $('modal-title').textContent = title;
   $('modal-sub').textContent = sub;
   const c = $('modal-content');
@@ -300,31 +418,38 @@ function openSpotModal(sp: CampusSpot) {
 }
 
 function openCampusMapModal() {
-  openModal('🗺️ Tham Quan Nhanh 8 Góc Thực Tế THPT Số 1 Tư Nghĩa', 'Chọn điểm đến để dịch chuyển tức thì đến đúng kiến trúc thật của trường!', (el) => {
-    const grid = document.createElement('div');
-    grid.className = 'grid-2';
-    for (const sp of CAMPUS_SPOTS) {
-      const done = discoveredSpots.has(sp.id);
-      const card = document.createElement('div');
-      card.className = 'card-box';
-      card.innerHTML = `
-        <div class="tag-row">
-          <h3>${done ? '✅' : '📍'} ${sp.shortLabel}</h3>
-          <span class="pill-tag ${done ? 'done' : ''}">${done ? 'Đã ghé' : sp.category}</span>
-        </div>
-        <p>${sp.description}</p>
-        <button class="btn-act amber">🚶 Đến vị trí này ngay</button>
-      `;
-      card.querySelector('button')!.addEventListener('click', () => {
-        closeModal();
-        student.teleport(sp.x, sp.y, sp.z, sp.yaw, sp.pitch ?? 0.02);
-        syncHud();
-        showToast(`📍 ${sp.title}`, sp.memoryQuote);
-      });
-      grid.appendChild(card);
+  openModal(
+    '🗺️ Tham Quan Nhanh 8 Góc Thực Tế THPT Số 1 Tư Nghĩa',
+    'Chọn điểm đến để dịch chuyển tức thì đến đúng kiến trúc thật của trường!',
+    (el) => {
+      const grid = document.createElement('div');
+      grid.className = 'grid-2';
+      for (const sp of CAMPUS_SPOTS) {
+        const done = discoveredSpots.has(sp.id);
+        const card = document.createElement('div');
+        card.className = 'card-box';
+        card.innerHTML = `
+          <div class="tag-row">
+            <h3>${done ? '✅' : '📍'} ${sp.shortLabel}</h3>
+            <span class="pill-tag ${done ? 'done' : ''}">${done ? 'Đã ghé' : sp.category}</span>
+          </div>
+          <p>${sp.description}</p>
+          <button class="btn-act amber">🚶 Đến vị trí này ngay</button>
+        `;
+        card.querySelector('button')!.addEventListener('click', () => {
+          closeModal();
+          if (student.viewMode === 'drone') {
+            student.setViewMode('third_person');
+          }
+          student.teleport(sp.x, sp.y, sp.z, sp.yaw, sp.pitch ?? 0.02);
+          syncHud();
+          showToast(`📍 ${sp.title}`, sp.memoryQuote);
+        });
+        grid.appendChild(card);
+      }
+      el.appendChild(grid);
     }
-    el.appendChild(grid);
-  });
+  );
 }
 
 function openQuizModal() {
@@ -334,73 +459,84 @@ function openQuizModal() {
   const renderQ = (idx: number) => {
     const q = CAMPUS_QUIZZES[idx];
     const done = answeredQuizzes.has(q.id);
-    openModal(`❓ Trắc Nghiệm 50 Năm THPT Số 1 Tư Nghĩa (${idx + 1}/${CAMPUS_QUIZZES.length})`, 'Thử tài am hiểu về ngôi trường 1975 – 2025!', (el) => {
-      const qEl = document.createElement('div');
-      qEl.className = 'quiz-q';
-      qEl.textContent = q.question;
-      el.appendChild(qEl);
+    openModal(
+      `❓ Trắc Nghiệm 50 Năm THPT Số 1 Tư Nghĩa (${idx + 1}/${CAMPUS_QUIZZES.length})`,
+      'Thử tài am hiểu về ngôi trường 1975 – 2025!',
+      (el) => {
+        const qEl = document.createElement('div');
+        qEl.className = 'quiz-q';
+        qEl.textContent = q.question;
+        el.appendChild(qEl);
 
-      const opts = document.createElement('div');
-      opts.className = 'quiz-options';
-      const fb = document.createElement('div');
+        const opts = document.createElement('div');
+        opts.className = 'quiz-options';
+        const fb = document.createElement('div');
 
-      q.options.forEach((txt, oi) => {
-        const btn = document.createElement('button');
-        btn.className = 'quiz-opt';
-        if (done && oi === q.correctIndex) btn.classList.add('correct');
-        btn.textContent = `${String.fromCharCode(65 + oi)}. ${txt}`;
-        btn.addEventListener('click', () => {
-          if (oi === q.correctIndex) {
-            btn.classList.add('correct');
-            if (!answeredQuizzes.has(q.id)) {
-              answeredQuizzes.add(q.id);
-              audio.playChime();
-              persist();
-              syncHud();
+        q.options.forEach((txt, oi) => {
+          const btn = document.createElement('button');
+          btn.className = 'quiz-opt';
+          if (done && oi === q.correctIndex) btn.classList.add('correct');
+          btn.textContent = `${String.fromCharCode(65 + oi)}. ${txt}`;
+          btn.addEventListener('click', () => {
+            if (oi === q.correctIndex) {
+              btn.classList.add('correct');
+              if (!answeredQuizzes.has(q.id)) {
+                answeredQuizzes.add(q.id);
+                audio.playChime();
+                persist();
+                syncHud();
+              }
+              fb.innerHTML = `<div class="card-box" style="border-color:#22c55e"><p style="color:#86efac">✅ Chính xác! ${q.explanation}</p></div>`;
+            } else {
+              btn.classList.add('wrong');
+              fb.innerHTML = `<div class="card-box" style="border-color:#ef4444"><p style="color:#fecaca">❌ Chưa đúng rồi, thử lại nhé!</p></div>`;
             }
-            fb.innerHTML = `<div class="card-box" style="border-color:#22c55e"><p style="color:#86efac">✅ Chính xác! ${q.explanation}</p></div>`;
-          } else {
-            btn.classList.add('wrong');
-            fb.innerHTML = `<div class="card-box" style="border-color:#ef4444"><p style="color:#fecaca">❌ Chưa đúng rồi, thử lại nhé!</p></div>`;
-          }
+          });
+          opts.appendChild(btn);
         });
-        opts.appendChild(btn);
-      });
-      el.appendChild(opts);
-      el.appendChild(fb);
+        el.appendChild(opts);
+        el.appendChild(fb);
 
-      const nav = document.createElement('div');
-      nav.style.display = 'flex';
-      nav.style.justifyContent = 'space-between';
-      nav.innerHTML = `<button class="btn-act" id="qp">‹ Câu trước</button><button class="btn-act amber" id="qn">Câu tiếp ›</button>`;
-      nav.querySelector('#qp')!.addEventListener('click', () => renderQ((idx - 1 + CAMPUS_QUIZZES.length) % CAMPUS_QUIZZES.length));
-      nav.querySelector('#qn')!.addEventListener('click', () => renderQ((idx + 1) % CAMPUS_QUIZZES.length));
-      el.appendChild(nav);
-    });
+        const nav = document.createElement('div');
+        nav.style.display = 'flex';
+        nav.style.justifyContent = 'space-between';
+        nav.style.gap = '10px';
+        nav.innerHTML = `<button class="btn-act" id="qp">‹ Câu trước</button><button class="btn-act amber" id="qn">Câu tiếp ›</button>`;
+        nav.querySelector('#qp')!.addEventListener('click', () =>
+          renderQ((idx - 1 + CAMPUS_QUIZZES.length) % CAMPUS_QUIZZES.length)
+        );
+        nav.querySelector('#qn')!.addEventListener('click', () => renderQ((idx + 1) % CAMPUS_QUIZZES.length));
+        el.appendChild(nav);
+      }
+    );
   };
   renderQ(startIdx);
 }
 
 function openAlbumModal() {
-  openModal('🖼️ Album Ảnh Thực Tế 3D — THPT Số 1 Tư Nghĩa', `Đã chụp ${photos.length} tấm ảnh — tải về lưu kỷ niệm!`, (el) => {
-    if (photos.length === 0) {
-      el.innerHTML = `<div class="card-box"><p>Chưa có ảnh nào! Bấm nút <strong>📷</strong> (hoặc phím <strong>P</strong>) tại Cổng 4 trụ, Lễ Đài 2025, Hồ Bơi hay góc Flycam để chụp ảnh lưu niệm nhé!</p></div>`;
-      return;
+  openModal(
+    '🖼️ Album Ảnh Thực Tế 3D — THPT Số 1 Tư Nghĩa',
+    `Đã chụp ${photos.length} tấm ảnh — tải về lưu kỷ niệm!`,
+    (el) => {
+      if (photos.length === 0) {
+        el.innerHTML = `<div class="card-box"><p>Chưa có ảnh nào! Bấm nút <strong>📷</strong> (hoặc phím <strong>P</strong>) tại Cổng 4 trụ, Lễ Đài 2025, Hồ Bơi hay Lớp 12A08 để chụp ảnh lưu niệm nhé!</p></div>`;
+        return;
+      }
+      const grid = document.createElement('div');
+      grid.className = 'grid-2';
+      for (const ph of photos) {
+        const card = document.createElement('div');
+        card.className = 'card-box photo-card';
+        card.innerHTML = `
+          <img src="${ph.dataUrl}" alt="THPT Số 1 Tư Nghĩa 3D" />
+          <div class="tag-row"><strong>${ph.spot}</strong><span style="font-size:0.7rem;color:#94a3b8">${ph.time}</span></div>
+          <a class="btn-act amber" style="text-align:center;text-decoration:none" href="${ph.dataUrl}" download="thpt-tunghia1-${ph.id}.png">⬇️ Tải ảnh PNG</a>
+        `;
+        grid.appendChild(card);
+      }
+      el.appendChild(grid);
     }
-    const grid = document.createElement('div');
-    grid.className = 'grid-2';
-    for (const ph of photos) {
-      const card = document.createElement('div');
-      card.className = 'card-box photo-card';
-      card.innerHTML = `
-        <img src="${ph.dataUrl}" alt="THPT Số 1 Tư Nghĩa 3D" />
-        <div class="tag-row"><strong>${ph.spot}</strong><span style="font-size:0.7rem;color:#94a3b8">${ph.time}</span></div>
-        <a class="btn-act amber" style="text-align:center;text-decoration:none" href="${ph.dataUrl}" download="thpt-tunghia1-${ph.id}.png">⬇️ Tải ảnh PNG</a>
-      `;
-      grid.appendChild(card);
-    }
-    el.appendChild(grid);
-  });
+  );
 }
 
 function snapYearbookPhoto() {
@@ -416,7 +552,21 @@ function snapYearbookPhoto() {
   out.width = 1280;
   out.height = 720;
   const ctx = out.getContext('2d')!;
-  ctx.drawImage(src, 0, 0, out.width, out.height);
+  // Center-crop / cover source canvas cleanly so portrait mobile photos don't stretch
+  const srcAspect = src.width / Math.max(1, src.height);
+  const outAspect = out.width / out.height;
+  let sx = 0;
+  let sy = 0;
+  let sw = src.width;
+  let sh = src.height;
+  if (srcAspect > outAspect) {
+    sw = src.height * outAspect;
+    sx = (src.width - sw) * 0.5;
+  } else {
+    sh = src.width / outAspect;
+    sy = (src.height - sh) * 0.5;
+  }
+  ctx.drawImage(src, sx, sy, sw, sh, 0, 0, out.width, out.height);
 
   ctx.fillStyle = 'rgba(13, 21, 38, 0.78)';
   ctx.fillRect(0, out.height - 56, out.width, 56);
@@ -428,43 +578,140 @@ function snapYearbookPhoto() {
     id: String(Date.now()),
     dataUrl: out.toDataURL('image/png'),
     time: new Date().toLocaleTimeString('vi-VN'),
-    spot: nearestSpot ? nearestSpot.shortLabel : student.viewMode === 'drone' ? 'Flycam Toàn Cảnh Trường' : 'Khuôn viên THPT Số 1 Tư Nghĩa'
+    spot: nearestSpot
+      ? nearestSpot.shortLabel
+      : student.viewMode === 'drone'
+        ? 'Flycam Toàn Cảnh Trường'
+        : 'Khuôn viên THPT Số 1 Tư Nghĩa'
   });
 
   photoTaken = true;
   persist();
   syncHud();
-  showToast('📷 Đã lưu ảnh 3D vào Album!', 'Mở mục Kỷ yếu (góc phải trên) để xem và tải ảnh PNG.');
+  showToast('📷 Đã lưu ảnh 3D vào Album!', 'Mở mục Kỷ yếu để xem và tải ảnh PNG.');
 }
 
 // =========================================================================
-// CONTROLS & EVENTS
+// TRUE MULTI-TOUCH CONTROLS (STRICT pointerId ISOLATION: JOYSTICK + LOOK)
 // =========================================================================
 window.addEventListener('resize', () => {
-  camera.aspect = window.innerWidth / window.innerHeight;
-  camera.updateProjectionMatrix();
+  updateCameraProjection();
   pipeline.resize();
 });
 
-let dragging = false;
-let lx = 0;
-let ly = 0;
-pipeline.renderer.domElement.addEventListener('pointerdown', (e) => {
+const canvasEl = pipeline.renderer.domElement;
+const joyWrap = $('joystick-wrap');
+const joyZone = $('joystick-zone');
+const joyKnob = $('joystick-knob');
+
+let joyPointerId: number | null = null;
+let lookPointerId: number | null = null;
+let lookLastX = 0;
+let lookLastY = 0;
+
+// 1) Left Virtual Joystick — exclusively captures joyPointerId
+const updateJoystickFromClient = (cx: number, cy: number) => {
+  const r = joyZone.getBoundingClientRect();
+  const maxR = Math.max(18, r.width * 0.36);
+  let dx = cx - (r.left + r.width / 2);
+  let dy = cy - (r.top + r.height / 2);
+  const d = Math.hypot(dx, dy);
+  if (d > maxR) {
+    dx = (dx / d) * maxR;
+    dy = (dy / d) * maxR;
+  }
+  const nx = dx / maxR;
+  const ny = -dy / maxR;
+  const mag = Math.hypot(nx, ny);
+  const sprinting = mag > 0.85;
+
+  joyKnob.style.transform = `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px)) scale(${sprinting ? 1.1 : 1})`;
+  input.joyX = nx;
+  input.joyY = ny;
+
+  joyWrap.classList.toggle('sprinting', sprinting);
+  joyZone.classList.toggle('dir-up', ny > 0.28);
+  joyZone.classList.toggle('dir-down', ny < -0.28);
+  joyZone.classList.toggle('dir-right', nx > 0.28);
+  joyZone.classList.toggle('dir-left', nx < -0.28);
+};
+
+const releaseJoystick = (pointerId?: number) => {
+  if (pointerId !== undefined && pointerId !== joyPointerId) return;
+  joyPointerId = null;
+  input.joyX = 0;
+  input.joyY = 0;
+  joyKnob.style.transform = 'translate(-50%, -50%) scale(1)';
+  joyWrap.classList.remove('joy-active', 'sprinting');
+  joyZone.classList.remove('dir-up', 'dir-down', 'dir-left', 'dir-right');
+};
+
+joyZone.addEventListener('pointerdown', (e) => {
+  if (joyPointerId !== null) return;
+  e.preventDefault();
+  e.stopPropagation();
   audio.unlock();
-  dragging = true;
-  lx = e.clientX;
-  ly = e.clientY;
+  dismissMobileOnboard();
+  if (mobileDrawerOpen) setMobileDrawer(false);
+  joyPointerId = e.pointerId;
+  joyWrap.classList.add('joy-active');
+  try {
+    joyZone.setPointerCapture(e.pointerId);
+  } catch {}
+  updateJoystickFromClient(e.clientX, e.clientY);
 });
-window.addEventListener('pointermove', (e) => {
-  if (!dragging) return;
-  const dx = e.clientX - lx;
-  const dy = e.clientY - ly;
-  lx = e.clientX;
-  ly = e.clientY;
+
+joyZone.addEventListener('pointermove', (e) => {
+  if (e.pointerId !== joyPointerId) return;
+  e.preventDefault();
+  e.stopPropagation();
+  updateJoystickFromClient(e.clientX, e.clientY);
+});
+
+joyZone.addEventListener('pointerup', (e) => releaseJoystick(e.pointerId));
+joyZone.addEventListener('pointercancel', (e) => releaseJoystick(e.pointerId));
+joyZone.addEventListener('lostpointercapture', (e) => releaseJoystick(e.pointerId));
+
+// 2) Canvas Camera Look — exclusively captures lookPointerId (never stolen by joystick or HUD!)
+canvasEl.addEventListener('pointerdown', (e) => {
+  if (e.pointerId === joyPointerId) return;
+  if (lookPointerId !== null) return;
+  // Ignore anything starting inside HUD buttons or modals
+  const target = e.target as HTMLElement | null;
+  if (target && target !== canvasEl) return;
+
+  audio.unlock();
+  if (mobileDrawerOpen) setMobileDrawer(false);
+  lookPointerId = e.pointerId;
+  lookLastX = e.clientX;
+  lookLastY = e.clientY;
+  try {
+    canvasEl.setPointerCapture(e.pointerId);
+  } catch {}
+});
+
+canvasEl.addEventListener('pointermove', (e) => {
+  if (e.pointerId !== lookPointerId) return;
+  e.preventDefault();
+  const mult = e.pointerType === 'touch' ? 1.35 : 1.0;
+  const dx = (e.clientX - lookLastX) * mult;
+  const dy = (e.clientY - lookLastY) * mult;
+  lookLastX = e.clientX;
+  lookLastY = e.clientY;
+  if (Math.hypot(dx, dy) > 2) dismissMobileOnboard();
   student.rotateLook(dx, dy);
 });
-window.addEventListener('pointerup', () => (dragging = false));
 
+const releaseLook = (pointerId: number) => {
+  if (pointerId !== lookPointerId) return;
+  lookPointerId = null;
+};
+
+canvasEl.addEventListener('pointerup', (e) => releaseLook(e.pointerId));
+canvasEl.addEventListener('pointercancel', (e) => releaseLook(e.pointerId));
+canvasEl.addEventListener('lostpointercapture', (e) => releaseLook(e.pointerId));
+
+// Keyboard Controls (Desktop)
 const onKey = (e: KeyboardEvent, down: boolean) => {
   audio.unlock();
   const c = e.code;
@@ -476,9 +723,9 @@ const onKey = (e: KeyboardEvent, down: boolean) => {
   if (!down) return;
 
   if (c === 'KeyV') {
-    student.setViewMode(student.viewMode === 'drone' ? 'first_person' : 'drone');
-    syncHud();
-    showToast(student.viewMode === 'drone' ? '🚁 Góc nhìn Flycam Toàn Cảnh' : '👁️ Góc nhìn thực tế mắt người');
+    cycleViewMode();
+  } else if (c === 'KeyU') {
+    toggleUniform();
   } else if (c === 'KeyF') {
     student.setOnBike(!student.onBike);
     if (student.onBike) audio.playBikeBell();
@@ -498,76 +745,64 @@ const onKey = (e: KeyboardEvent, down: boolean) => {
   } else if (c === 'KeyE' && nearestSpot) {
     openSpotModal(nearestSpot);
   } else if (c === 'Escape') {
-    closeModal();
+    if (!$('modal-backdrop').classList.contains('hidden')) {
+      closeModal();
+    } else if (mobileDrawerOpen) {
+      setMobileDrawer(false);
+    } else if (cleanMode) {
+      setCleanMode(false);
+    }
   }
 };
 window.addEventListener('keydown', (e) => onKey(e, true));
 window.addEventListener('keyup', (e) => onKey(e, false));
 
-// Virtual joystick
-const joyZone = $('joystick-zone');
-const joyKnob = $('joystick-knob');
-let joyOn = false;
-const setJoy = (cx: number, cy: number) => {
-  const r = joyZone.getBoundingClientRect();
-  const maxR = r.width * 0.36;
-  let dx = cx - (r.left + r.width / 2);
-  let dy = cy - (r.top + r.height / 2);
-  const d = Math.hypot(dx, dy);
-  if (d > maxR) {
-    dx = (dx / d) * maxR;
-    dy = (dy / d) * maxR;
-  }
-  joyKnob.style.transform = `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px))`;
-  input.joyX = dx / maxR;
-  input.joyY = -dy / maxR;
-};
-joyZone.addEventListener('pointerdown', (e) => {
-  e.preventDefault();
-  audio.unlock();
-  joyOn = true;
-  joyZone.setPointerCapture(e.pointerId);
-  setJoy(e.clientX, e.clientY);
-});
-joyZone.addEventListener('pointermove', (e) => {
-  if (joyOn) setJoy(e.clientX, e.clientY);
-});
-const endJoy = () => {
-  joyOn = false;
-  input.joyX = 0;
-  input.joyY = 0;
-  joyKnob.style.transform = 'translate(-50%, -50%)';
-};
-joyZone.addEventListener('pointerup', endJoy);
-joyZone.addEventListener('pointercancel', endJoy);
-
-// UI buttons
-$('modal-close').addEventListener('click', closeModal);
-$('modal-backdrop').addEventListener('click', (e) => {
-  if (e.target === $('modal-backdrop')) closeModal();
-});
-$('btn-mute').addEventListener('click', () => {
-  audio.unlock();
-  audio.setMuted(!audio.muted);
-  syncHud();
-});
-$('btn-mood').addEventListener('click', () => {
+// =========================================================================
+// UI BUTTON WIRING (DESKTOP + MOBILE DRAWER)
+// =========================================================================
+function toggleMood() {
   audio.unlock();
   const moods: CampusMood[] = ['sunny_day', 'golden_hour', 'festival_night'];
   const next = moods[(moods.indexOf(pipeline.mood) + 1) % moods.length];
   pipeline.setMood(next);
   syncHud();
   showToast(`${CAMPUS_MOODS[next].icon} ${CAMPUS_MOODS[next].label}`);
-});
-$('btn-drum').addEventListener('click', () => {
+}
+
+function toggleQuality() {
+  const order: QualityLevel[] = ['balanced', 'smooth', 'ultra'];
+  const next = order[(order.indexOf(pipeline.quality) + 1) % order.length];
+  pipeline.setQuality(next);
+  try {
+    localStorage.setItem(QUALITY_KEY, next);
+  } catch {}
+  syncHud();
+  const qi = QUALITY_PRESETS[next];
+  showToast(`${qi.icon} ${qi.label}`, qi.desc);
+}
+
+function toggleMute() {
+  audio.unlock();
+  audio.setMuted(!audio.muted);
+  syncHud();
+}
+
+function ringSchoolDrum() {
+  audio.unlock();
   audio.playSchoolDrum();
   showToast('🥁 Tùng... tùng... tùng!', 'Tiếng trống tan trường vang vọng khắp sân THPT Số 1 Tư Nghĩa!');
+}
+
+$('modal-close').addEventListener('click', closeModal);
+$('modal-backdrop').addEventListener('click', (e) => {
+  if (e.target === $('modal-backdrop')) closeModal();
 });
-$('btn-flycam').addEventListener('click', () => {
-  student.setViewMode(student.viewMode === 'drone' ? 'first_person' : 'drone');
-  syncHud();
-  showToast(student.viewMode === 'drone' ? '🚁 Góc nhìn Flycam Toàn Cảnh Trường' : '👁️ Đã về góc nhìn mắt người!');
-});
+
+$('btn-mute').addEventListener('click', toggleMute);
+$('btn-mood').addEventListener('click', toggleMood);
+$('btn-drum').addEventListener('click', ringSchoolDrum);
+$('btn-view-cycle').addEventListener('click', cycleViewMode);
+$('btn-uniform').addEventListener('click', toggleUniform);
 $('btn-map').addEventListener('click', openCampusMapModal);
 $('q-spots').addEventListener('click', openCampusMapModal);
 $('btn-quiz').addEventListener('click', openQuizModal);
@@ -578,45 +813,70 @@ $('q-photo').addEventListener('click', snapYearbookPhoto);
 $('interact-prompt').addEventListener('click', () => {
   if (nearestSpot) openSpotModal(nearestSpot);
 });
-$('btn-view').addEventListener('click', () => {
-  student.setViewMode('first_person');
-  syncHud();
-});
+$('btn-view').addEventListener('click', cycleViewMode);
 $('btn-drone').addEventListener('click', () => {
-  student.setViewMode(student.viewMode === 'drone' ? 'first_person' : 'drone');
+  student.setViewMode(student.viewMode === 'drone' ? 'third_person' : 'drone');
   syncHud();
+  showToast(VIEW_META[student.viewMode].toast);
 });
 $('btn-bike').addEventListener('click', () => {
+  audio.unlock();
   student.setOnBike(!student.onBike);
   if (student.onBike) audio.playBikeBell();
   syncHud();
+  showToast(student.onBike ? '🚴 Đang đạp xe quanh trường!' : '🚶 Đã xuống xe đi bộ!');
 });
 $('btn-clean').addEventListener('click', () => setCleanMode(true));
 $('btn-show-ui').addEventListener('click', () => setCleanMode(false));
+$('btn-clean-joy').addEventListener('click', () => setCleanHideJoy(!cleanHideJoy));
 $('btn-quest-toggle').addEventListener('click', () => setQuestExpanded(!questExpanded));
-$('btn-quality').addEventListener('click', () => {
-  const order: QualityLevel[] = ['balanced', 'smooth', 'ultra'];
-  const next = order[(order.indexOf(pipeline.quality) + 1) % order.length];
-  pipeline.setQuality(next);
-  try {
-    localStorage.setItem(QUALITY_KEY, next);
-  } catch {}
-  syncHud();
-  const qi = QUALITY_PRESETS[next];
-  showToast(`${qi.icon} ${qi.label}`, qi.desc);
+$('btn-quality').addEventListener('click', toggleQuality);
+
+// Mobile Drawer controls
+$('btn-mobile-menu').addEventListener('click', (e) => {
+  e.stopPropagation();
+  setMobileDrawer(!mobileDrawerOpen);
 });
+$('btn-drawer-close').addEventListener('click', () => setMobileDrawer(false));
+$('m-btn-uniform').addEventListener('click', () => {
+  toggleUniform();
+});
+$('m-btn-drum').addEventListener('click', () => {
+  setMobileDrawer(false);
+  ringSchoolDrum();
+});
+$('m-btn-quality').addEventListener('click', toggleQuality);
+$('m-btn-album').addEventListener('click', () => {
+  setMobileDrawer(false);
+  openAlbumModal();
+});
+$('m-btn-quiz').addEventListener('click', () => {
+  setMobileDrawer(false);
+  openQuizModal();
+});
+$('m-btn-checkin').addEventListener('click', () => {
+  setMobileDrawer(false);
+  openCampusMapModal();
+});
+$('m-btn-mute').addEventListener('click', toggleMute);
+$('m-btn-clean').addEventListener('click', () => setCleanMode(true));
 
 setQuestExpanded(false);
+setCleanHideJoy(false);
 setCleanMode(cleanMode);
 syncHud();
 
-// Smoothly fade the bottom keyboard hint after 7s (re-appears on hover)
+// Smoothly fade the bottom keyboard hint (7s) and mobile onboarding pill (5s)
 window.setTimeout(() => {
   $('controls-tip').classList.add('faded');
 }, 7000);
 
-if (!cleanMode) {
-  showToast('🏫 Trường THPT Số 1 Tư Nghĩa 3D', 'Bấm H để ẩn giao diện ngắm toàn cảnh, hoặc V xem góc Flycam!');
+window.setTimeout(() => {
+  dismissMobileOnboard();
+}, 5200);
+
+if (!cleanMode && !isCompactViewport()) {
+  showToast('🏫 Trường THPT Số 1 Tư Nghĩa 3D', 'Bấm V đổi góc nhìn Nhân vật / Flycam, U đổi Áo dài, H ẩn giao diện!');
 }
 
 // =========================================================================
@@ -627,7 +887,8 @@ const tourGateProxyOpen = new THREE.Vector3(0, 0.04, 0);
 const tourGateProxyFar = new THREE.Vector3(0, 0.04, -60);
 
 if (tourMode && cinematicTour) {
-  // Completely hide ALL HUD chrome & hover restore zone during tour recording
+  student.setTourHidden(true);
+  // Completely hide ALL HUD chrome & restore zone during tour recording
   $('hud').style.display = 'none';
   $('clean-restore-zone').style.display = 'none';
 
@@ -662,7 +923,7 @@ let fpsFrames = 0;
 let fpsAccum = 0;
 let currentFps = 60;
 
-// Performance telemetry hook for benchmarking draw calls, mesh counts & FPS
+// Performance & student telemetry hooks for QA verification
 (window as unknown as Record<string, unknown>).__perfStats = () => {
   let sceneMeshes = 0;
   scene.traverseVisible((obj) => {
@@ -680,6 +941,22 @@ let currentFps = 60;
     dpr: Number(pipeline.renderer.getPixelRatio().toFixed(2))
   };
 };
+
+(window as unknown as Record<string, unknown>).__studentState = () => ({
+  viewMode: student.viewMode,
+  uniform: student.uniform,
+  onBike: student.onBike,
+  speed: Number(student.speed.toFixed(2)),
+  position: {
+    x: Number(student.position.x.toFixed(2)),
+    y: Number(student.position.y.toFixed(2)),
+    z: Number(student.position.z.toFixed(2))
+  },
+  yaw: Number(student.yaw.toFixed(3)),
+  cameraYaw: Number(student.cameraYaw.toFixed(3)),
+  cleanMode,
+  mobileDrawerOpen
+});
 
 function animate(now: number) {
   requestAnimationFrame(animate);
@@ -707,10 +984,15 @@ function animate(now: number) {
     currentFps = Math.round(fpsFrames / fpsAccum);
     fpsFrames = 0;
     fpsAccum = 0;
-    const fpsEl = $('hud-fps');
-    fpsEl.textContent = `${currentFps} FPS`;
-    fpsEl.classList.toggle('fps-mid', currentFps >= 30 && currentFps < 50);
-    fpsEl.classList.toggle('fps-low', currentFps < 30);
+    const fpsText = `${currentFps} FPS`;
+    const isMid = currentFps >= 30 && currentFps < 50;
+    const isLow = currentFps < 30;
+    for (const id of ['hud-fps', 'm-hud-fps']) {
+      const fpsEl = $(id);
+      fpsEl.textContent = fpsText;
+      fpsEl.classList.toggle('fps-mid', isMid);
+      fpsEl.classList.toggle('fps-low', isLow);
+    }
   }
 
   student.update(dt, input, campus, camera);
@@ -719,10 +1001,10 @@ function animate(now: number) {
   mats.update(elapsed);
   pipeline.update(elapsed);
 
-  // Proximity check to 8 campus memory spots
+  // Proximity check to 8 campus memory spots (active in both 3rd-person & 1st-person)
   let best: CampusSpot | null = null;
   let bestD = 5.8;
-  if (student.viewMode === 'first_person') {
+  if (student.viewMode !== 'drone') {
     for (const sp of CAMPUS_SPOTS) {
       const d = Math.hypot(student.position.x - sp.x, student.position.y - sp.y, student.position.z - sp.z);
       if (d < bestD) {
@@ -735,7 +1017,7 @@ function animate(now: number) {
   const prompt = $('interact-prompt');
   if (nearestSpot) {
     prompt.classList.remove('hidden');
-    $('interact-label').textContent = nearestSpot.title;
+    $('interact-label').textContent = isCompactViewport() ? nearestSpot.shortLabel : nearestSpot.title;
   } else {
     prompt.classList.add('hidden');
   }
@@ -746,26 +1028,28 @@ function animate(now: number) {
     const py = student.position.y;
     const pz = student.position.z;
     const px = student.position.x;
-    $('hud-floor').textContent =
+    const floorLabel =
       student.viewMode === 'drone'
         ? 'Flycam Toàn Cảnh 2026'
-        : py > 6.5
-          ? 'Tầng 3 • Dãy Lễ Đài 2026'
-          : py > 3.0
-            ? 'Tầng 2 • Dãy Lễ Đài 2026'
-            : py > 0.65 && pz < -84 && pz > -93
-              ? 'Lễ Đài • THPT Số 1 Tư Nghĩa'
-              : py > 0.35 && pz <= -92
-                ? px < 0
-                  ? 'Lớp 12A08 – K43 • Dãy Bộ Môn'
-                  : 'Tầng 1 • Dãy Bộ Môn 2026'
-                : px > 66 && pz < -108
-                  ? 'Hồ Bơi 25m Mới'
-                  : pz < -105 && px > 0
-                    ? 'Sân Bóng Cỏ Nhân Tạo'
-                    : pz > 5
-                      ? 'Đường Nguyễn Huệ (QL1A)'
-                      : 'Khuôn viên THPT Số 1 Tư Nghĩa';
+        : px < -55 && pz < -30
+          ? 'Lớp 12A08 – K43 • Dãy C'
+          : py > 6.5
+            ? 'Tầng 3 • Dãy Lễ Đài 2026'
+            : py > 3.0
+              ? 'Tầng 2 • Dãy Lễ Đài 2026'
+              : py > 0.65 && pz < -84 && pz > -93
+                ? 'Lễ Đài • THPT Số 1 Tư Nghĩa'
+                : py > 0.35 && pz <= -92
+                  ? 'Tầng 1 • Dãy Bộ Môn 2026'
+                  : px > 66 && pz < -108
+                    ? 'Hồ Bơi 25m Mới'
+                    : pz < -105 && px > 0
+                      ? 'Sân Bóng Cỏ Nhân Tạo'
+                      : pz > 5
+                        ? 'Đường Nguyễn Huệ (QL1A)'
+                        : 'Khuôn viên THPT Số 1 Tư Nghĩa';
+    $('hud-floor').textContent = floorLabel;
+    $('drawer-floor').textContent = floorLabel;
     renderMinimap();
   }
 

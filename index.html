@@ -2,7 +2,10 @@
 <html lang="vi">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover"
+    />
     <title>Trường THPT Số 1 Tư Nghĩa 3D — 12A08 K43 · 2026</title>
     <meta
       name="description"
@@ -41,11 +44,11 @@
     <div id="camera-flash" class="camera-flash"></div>
 
     <div id="hud" class="hud">
-      <!-- TOP BAR -->
+      <!-- TOP BAR: Slim 1-row bar on Mobile (<= 46px), full architectural HUD on Desktop -->
       <div class="hud-top">
         <div class="tl-cluster">
           <div class="tl-row">
-            <div class="minimap-ring">
+            <div class="minimap-ring desktop-only">
               <canvas id="minimap-canvas" width="112" height="112"></canvas>
               <span class="minimap-n">B</span>
               <button id="btn-mute" class="minimap-mute" title="Bật/Tắt âm thanh">🔊</button>
@@ -53,23 +56,38 @@
 
             <div class="tl-stack">
               <div class="glass-pill school-pill">
-                <div class="school-name">🏫 THPT SỐ 1 TƯ NGHĨA 3D</div>
-                <div class="school-sub">366 Nguyễn Huệ · TT. La Hà · <span id="hud-floor">Khuôn viên trường</span></div>
+                <div class="school-name">
+                  <span class="lbl-desktop">🏫 THPT SỐ 1 TƯ NGHĨA 3D</span>
+                  <span class="lbl-mobile">🏫 Tư Nghĩa 1</span>
+                </div>
+                <div class="school-sub desktop-only">
+                  366 Nguyễn Huệ · TT. La Hà · <span id="hud-floor">Khuôn viên trường</span>
+                </div>
               </div>
 
-              <button id="btn-mood" class="glass-pill mood-pill" title="Bấm đổi ánh sáng: Nắng đẹp / Chiều vàng / Đêm hội trại">
+              <button
+                id="btn-mood"
+                class="glass-pill mood-pill"
+                title="Bấm đổi ánh sáng: Nắng đẹp / Chiều vàng / Đêm hội trại"
+                aria-label="Đổi ánh sáng bầu trời"
+              >
                 <span id="hud-mood-icon">☀️</span>
-                <div class="mood-mid">
+                <div class="mood-mid desktop-only">
                   <strong id="hud-clock">09:30</strong>
                   <span id="hud-mood-label">Nắng đẹp Quảng Ngãi</span>
                 </div>
-                <span class="mood-temp" id="hud-temp">30°C</span>
+                <span class="mood-temp desktop-only" id="hud-temp">30°C</span>
               </button>
             </div>
           </div>
 
-          <div class="quest-wrap">
-            <button id="btn-quest-toggle" class="glass-pill quest-chip" aria-expanded="false" title="Mở / thu gọn nhiệm vụ khám phá trường">
+          <div class="quest-wrap desktop-only">
+            <button
+              id="btn-quest-toggle"
+              class="glass-pill quest-chip"
+              aria-expanded="false"
+              title="Mở / thu gọn nhiệm vụ khám phá trường"
+            >
               <span>🎒</span>
               <span class="quest-chip-label">Khám phá</span>
               <strong id="q-chip-summary">0/8</strong>
@@ -94,30 +112,128 @@
           </div>
         </div>
 
-        <!-- Top-Right Action Pills -->
+        <!-- Top-Right Action Pills (3 compact pills on Mobile, full bar on Desktop) -->
         <div class="tr-cluster">
-          <button id="btn-flycam" class="glass-pill act-pill" title="Xem góc Flycam toàn cảnh trường (V)">
-            <span>🚁</span><span>Flycam</span>
+          <button
+            id="btn-view-cycle"
+            class="glass-pill act-pill pill-view-cycle"
+            title="Đổi góc nhìn: Nhân vật / Mắt người / Flycam (V)"
+            aria-label="Đổi góc nhìn"
+          >
+            <span id="hud-view-icon">🚶</span>
+            <span id="hud-view-label" class="lbl-desktop">Nhân vật</span>
           </button>
-          <button id="btn-map" class="glass-pill act-pill" title="Dịch chuyển nhanh 8 điểm thật trong trường (M)">
-            <span>🗺️</span><span>Sơ đồ trường</span>
+
+          <button
+            id="btn-uniform"
+            class="glass-pill act-pill desktop-only"
+            title="Đổi đồng phục học sinh: Áo sơ mi / Áo dài (U)"
+          >
+            <span id="hud-uniform-icon">👔</span>
+            <span id="hud-uniform-label">Áo sơ mi</span>
           </button>
-          <button id="btn-drum" class="glass-pill act-pill" title="Gióng hồi trống trường (T)">
+
+          <button
+            id="btn-map"
+            class="glass-pill act-pill pill-map"
+            title="Dịch chuyển nhanh 8 điểm thật trong trường (M)"
+          >
+            <span>🗺️</span>
+            <span class="lbl-desktop">Sơ đồ trường</span>
+            <span class="lbl-mobile">Điểm đến</span>
+          </button>
+
+          <button id="btn-drum" class="glass-pill act-pill desktop-only" title="Gióng hồi trống trường (T)">
             <span>🥁</span><span>Trống trường</span>
           </button>
-          <button id="btn-album" class="glass-pill act-pill" title="Xem & tải ảnh đã chụp">
+
+          <button id="btn-album" class="glass-pill act-pill desktop-only" title="Xem & tải ảnh đã chụp">
             <span>🖼️</span><span>Kỷ yếu (<strong id="hud-photo-count">0</strong>)</span>
           </button>
-          <button id="btn-quiz" class="glass-pill act-pill" title="Trắc nghiệm 50 năm Tư Nghĩa 1">
+
+          <button id="btn-quiz" class="glass-pill act-pill desktop-only" title="Trắc nghiệm 50 năm Tư Nghĩa 1">
             <span>❓</span><span>Quiz 50 năm</span>
           </button>
-          <button id="btn-quality" class="glass-pill act-pill quality-pill" title="Đổi chất lượng đồ họa: Chuẩn (60 FPS) / Mượt / Cao">
+
+          <button
+            id="btn-quality"
+            class="glass-pill act-pill quality-pill desktop-only"
+            title="Đổi chất lượng đồ họa: Chuẩn (60 FPS) / Mượt / Cao"
+          >
             <span id="hud-quality-icon">⚡</span>
             <span id="hud-quality-label">Chuẩn</span>
             <span id="hud-fps" class="fps-badge">-- FPS</span>
           </button>
-          <button id="btn-clean" class="glass-pill act-pill clean-toggle-pill" title="Ẩn giao diện ngắm toàn cảnh kiến trúc (H)">
+
+          <button
+            id="btn-clean"
+            class="glass-pill act-pill clean-toggle-pill desktop-only"
+            title="Ẩn giao diện ngắm toàn cảnh kiến trúc (H)"
+          >
             <span>✨</span><span>Ẩn UI</span>
+          </button>
+
+          <button
+            id="btn-mobile-menu"
+            class="glass-pill act-pill pill-menu mobile-only"
+            aria-expanded="false"
+            aria-controls="mobile-drawer"
+            title="Mở menu công cụ"
+          >
+            <span>☰</span><span>Menu</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Slide-Down Mobile Menu Drawer -->
+      <div id="mobile-drawer" class="glass-card mobile-drawer hidden" role="dialog" aria-label="Menu tiện ích">
+        <div class="drawer-head">
+          <div class="drawer-loc">
+            <span>📍</span>
+            <span id="drawer-floor">Đường Nguyễn Huệ (QL1A)</span>
+          </div>
+          <button id="btn-drawer-close" class="drawer-close" aria-label="Đóng menu">✕</button>
+        </div>
+        <div class="drawer-grid">
+          <button id="m-btn-uniform" class="drawer-item">
+            <span id="m-uniform-icon" class="drawer-ico">👔</span>
+            <span class="drawer-lbl">Đổi đồng phục</span>
+            <strong id="m-uniform-val" class="drawer-val">Áo sơ mi</strong>
+          </button>
+          <button id="m-btn-drum" class="drawer-item">
+            <span class="drawer-ico">🥁</span>
+            <span class="drawer-lbl">Trống trường</span>
+            <strong class="drawer-val">Gióng trống</strong>
+          </button>
+          <button id="m-btn-quality" class="drawer-item">
+            <span id="m-quality-icon" class="drawer-ico">🚀</span>
+            <span id="m-quality-label" class="drawer-lbl">Đồ họa: Mượt</span>
+            <span id="m-hud-fps" class="fps-badge">-- FPS</span>
+          </button>
+          <button id="m-btn-album" class="drawer-item">
+            <span class="drawer-ico">🖼️</span>
+            <span class="drawer-lbl">Kỷ yếu 3D</span>
+            <strong id="m-photo-count" class="drawer-val">0 ảnh</strong>
+          </button>
+          <button id="m-btn-quiz" class="drawer-item">
+            <span class="drawer-ico">❓</span>
+            <span class="drawer-lbl">Quiz 50 năm</span>
+            <strong id="m-quiz-count" class="drawer-val">0/5</strong>
+          </button>
+          <button id="m-btn-checkin" class="drawer-item">
+            <span class="drawer-ico">🎒</span>
+            <span class="drawer-lbl">Check-in</span>
+            <strong id="m-spot-count" class="drawer-val">0/8</strong>
+          </button>
+          <button id="m-btn-mute" class="drawer-item">
+            <span id="m-mute-icon" class="drawer-ico">🔊</span>
+            <span class="drawer-lbl">Âm thanh</span>
+            <strong id="m-mute-val" class="drawer-val">Đang bật</strong>
+          </button>
+          <button id="m-btn-clean" class="drawer-item drawer-item-accent">
+            <span class="drawer-ico">✨</span>
+            <span class="drawer-lbl">Ẩn UI</span>
+            <strong class="drawer-val">Ngắm 3D</strong>
           </button>
         </div>
       </div>
@@ -126,51 +242,91 @@
       <div id="toast-bar" class="toast-bar"></div>
 
       <button id="interact-prompt" class="interact-prompt hidden">
-        ✨ Nhấn <kbd>E</kbd> hoặc bấm khám phá: <strong id="interact-label">...</strong>
+        ✨ <span class="desktop-only">Nhấn <kbd>E</kbd> · </span>Khám phá: <strong id="interact-label">...</strong>
       </button>
+
+      <!-- Mobile Friendly Onboarding Pill (auto-fades in 5s or on first joystick touch) -->
+      <div id="mobile-onboard-tip" class="mobile-onboard-tip">
+        🕹️ Kéo vòng tròn trái để đi · 👆 Vuốt màn hình xoay nhìn
+      </div>
 
       <!-- BOTTOM BAR -->
       <div class="hud-bottom">
         <div class="bl-cluster">
-          <div id="joystick-zone" class="joystick-base" title="Kéo để di chuyển">
-            <div id="joystick-knob" class="joystick-knob"></div>
+          <div id="joystick-wrap" class="joystick-wrap">
+            <div
+              id="joystick-zone"
+              class="joystick-base"
+              role="application"
+              aria-label="Kéo vòng tròn để di chuyển nhân vật"
+              title="Kéo để di chuyển"
+            >
+              <span class="joy-arrow joy-up" aria-hidden="true">▲</span>
+              <span class="joy-arrow joy-down" aria-hidden="true">▼</span>
+              <span class="joy-arrow joy-left" aria-hidden="true">◀</span>
+              <span class="joy-arrow joy-right" aria-hidden="true">▶</span>
+              <div class="joy-ring-inner" aria-hidden="true"></div>
+              <div id="joystick-knob" class="joystick-knob"></div>
+            </div>
+            <div class="joystick-label">DI CHUYỂN</div>
           </div>
         </div>
 
-        <div class="bc-cluster">
+        <div class="bc-cluster desktop-only">
           <div id="controls-tip" class="controls-tip">
-            <strong>WASD</strong> đi bộ · <strong>Shift</strong> chạy · <strong>Kéo chuột</strong> xoay 360° · <strong>V</strong> Flycam · <strong>M</strong> Sơ đồ · <strong>F</strong> xe đạp · <strong>H</strong> Ẩn UI
+            <strong>WASD</strong> đi bộ · <strong>Shift</strong> chạy · <strong>Kéo chuột</strong> xoay 360° ·
+            <strong>V</strong> Đổi góc nhìn · <strong>U</strong> Đồng phục · <strong>M</strong> Sơ đồ ·
+            <strong>F</strong> Xe đạp · <strong>H</strong> Ẩn UI
           </div>
-          <div class="watermark">Mô phỏng 3D Thực Tế Trường THPT Số 1 Tư Nghĩa · 366 Đường Nguyễn Huệ, TT. La Hà, Quảng Ngãi</div>
+          <div class="watermark">
+            Mô phỏng 3D Thực Tế Trường THPT Số 1 Tư Nghĩa · 366 Đường Nguyễn Huệ, TT. La Hà, Quảng Ngãi
+          </div>
         </div>
 
         <div class="br-cluster">
+          <button id="btn-drone" class="circle-btn desktop-only" title="Góc nhìn Flycam toàn cảnh (V)">🚁</button>
           <div class="br-col">
-            <button id="btn-drone" class="circle-btn" title="Góc nhìn Flycam toàn cảnh (V)">✥</button>
-            <button id="btn-view" class="circle-btn active" title="Góc nhìn mắt người thực tế">👁️</button>
-            <button id="btn-photo" class="circle-btn" title="Chụp ảnh lưu niệm PNG (P)">📷</button>
+            <button id="btn-photo" class="circle-btn" title="Chụp ảnh lưu niệm PNG (P)" aria-label="Chụp ảnh">📷</button>
+            <button id="btn-bike" class="circle-btn bike-toggle" title="Lên / Xuống xe đạp (F)" aria-label="Xe đạp">
+              🚶
+            </button>
+            <button
+              id="btn-view"
+              class="circle-btn active"
+              title="Đổi góc nhìn: Nhân vật / Mắt người / Flycam (V)"
+              aria-label="Đổi góc nhìn"
+            >
+              🚶
+            </button>
           </div>
-          <button id="btn-bike" class="circle-btn bike-toggle" title="Lên / Xuống xe đạp (F)">🚶</button>
         </div>
       </div>
     </div>
 
-    <!-- Subtle hover-revealing corner pill when Clean Showcase Mode (.hud-clean) is active -->
+    <!-- Clean Showcase Mode Restore Controls (ALWAYS visible & tappable on touch/mobile!) -->
     <div id="clean-restore-zone" class="clean-restore-zone hidden">
+      <button
+        id="btn-clean-joy"
+        class="glass-pill clean-joy-btn mobile-only"
+        title="Bật / Tắt nút di chuyển khi ngắm 3D"
+        aria-label="Bật tắt nút di chuyển"
+      >
+        🕹️
+      </button>
       <button id="btn-show-ui" class="glass-pill clean-restore-btn" title="Hiện lại giao diện (H)">
-        <span>👁️</span><span>Hiện UI</span><kbd>H</kbd>
+        <span>👁️</span><span>Hiện UI</span><kbd class="desktop-only">H</kbd>
       </button>
     </div>
 
     <!-- Modal -->
     <div id="modal-backdrop" class="modal-backdrop hidden">
-      <div class="modal-dialog">
+      <div class="modal-dialog" role="dialog" aria-modal="true">
         <div class="modal-head">
           <div>
             <h2 id="modal-title">...</h2>
             <p id="modal-sub"></p>
           </div>
-          <button id="modal-close" class="modal-close">✕</button>
+          <button id="modal-close" class="modal-close" aria-label="Đóng">✕</button>
         </div>
         <div id="modal-content" class="modal-content"></div>
       </div>
