@@ -2,6 +2,14 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { MaterialBank } from './PbrMaterials';
 import { CampusSpot } from '../data/campusData';
+import {
+  upgradeClass12A08MicroDetails,
+  buildChemBioLab,
+  buildComputerLabViTinh1,
+  buildLibraryAndStacks,
+  buildTraditionalRoom50Yr
+} from './InteriorRoomsAcademic';
+import { buildHallsAndCanteen } from './InteriorRoomsHalls';
 
 export interface ColliderBox {
   minX: number;
@@ -692,6 +700,7 @@ export class CampusBuilder {
     this.buildSouthWingDayB();
     this.buildHeroRearStageBlockAndInteriors();
     this.buildOuterAndRear2025Zones();
+    buildHallsAndCanteen(this.scene, this.mats, this.colliders, (x, y, z) => this.addCeilingFan(x, y, z));
     this.buildCampusFurnitureAndLamps();
     this.buildSurroundingLaHaAndQuangTruong();
     this.buildSubtleSpotMarkers(spots, discovered);
@@ -1478,12 +1487,42 @@ export class CampusBuilder {
       this.addBox(0.4, 0.15 * (st + 1), 6.2, this.mats.sidewalkConcrete, xFront - 0.85 + st * 0.32, 0.075 * (st + 1), -16.0, false, true, 1.6);
     }
 
-    // Core Building Volume behind shaded colonnade (X = +24.4..+35.0)
-    this.addBox(xBack - xWall, eaveY - f1Y, len, this.mats.ivoryAdminWall, (xWall + xBack) * 0.5, (eaveY + f1Y) * 0.5, zCenter, true, true, 2.8);
+    // Core Building Volume behind shaded colonnade (X = +24.4..+35.0):
+    // Floors 1 & 2 solid core (`Y = f1Y..f3Y - 0.16`), Floor 3 HOLLOWED (`Z ∈ [-24.5, -11.5]`) for walkable `Phòng Truyền Thống 50 Năm`!
+    const f12H = f3Y - 0.16 - f1Y;
+    this.addBox(xBack - xWall, f12H, len, this.mats.ivoryAdminWall, (xWall + xBack) * 0.5, f1Y + f12H * 0.5, zCenter, true, true, 2.8);
+    // Floor 3 North solid wing (`Z ∈ [-30.0, -24.5]`) & South solid wing (`Z ∈ [-11.5, -2.0]`)
+    const f3H = eaveY - f3Y;
+    const f3MidY = f3Y + f3H * 0.5;
+    this.addBox(xBack - xWall, f3H, 5.5, this.mats.ivoryAdminWall, (xWall + xBack) * 0.5, f3MidY, -27.25, true, true, 2.8);
+    this.addBox(xBack - xWall, f3H, 9.5, this.mats.ivoryAdminWall, (xWall + xBack) * 0.5, f3MidY, -6.75, true, true, 2.8);
+    // Floor 3 Hollow `Phòng Truyền Thống` Shell (`Z ∈ [-24.5, -11.5]`): rear East wall + split West corridor wall w/ wide 2.4m double glass doorway at Z = -18.0!
+    this.addBox(0.32, f3H, 13.0, this.mats.ivoryAdminWall, xBack - 0.16, f3MidY, -18.0, true, true, 2.8);
+    this.addBox(0.24, f3H, 5.3, this.mats.ivoryAdminWall, xWall + 0.12, f3MidY, -21.85, true, true, 2.6);
+    this.addBox(0.24, f3H, 5.3, this.mats.ivoryAdminWall, xWall + 0.12, f3MidY, -14.15, true, true, 2.6);
+    this.addBox(0.24, eaveY - 10.45, 2.4, this.mats.ivoryAdminWall, xWall + 0.12, 10.45 + (eaveY - 10.45) * 0.5, -18.0, false, true, 2.4);
+    // Dark charcoal aluminum double door jambs + open glass leaves swung neatly inside (100% clear!) + `PHÒNG TRUYỀN THỐNG` plaque!
+    this.addBox(0.28, 2.55, 0.06, this.mats.darkSteelRail, xWall + 0.12, 7.9 + 1.275, -19.17, false, false, 0);
+    this.addBox(0.28, 2.55, 0.06, this.mats.darkSteelRail, xWall + 0.12, 7.9 + 1.275, -16.83, false, false, 0);
+    this.addBox(0.28, 0.06, 2.4, this.mats.darkSteelRail, xWall + 0.12, 10.42, -18.0, false, false, 0);
+    this.addBox(0.06, 2.46, 1.02, this.mats.darkSteelRail, xWall + 0.34, 7.9 + 1.23, -19.72, false, false, 0);
+    this.addBox(0.06, 2.46, 1.02, this.mats.darkSteelRail, xWall + 0.34, 7.9 + 1.23, -16.28, false, false, 0);
+    const pttExtPlaque = new THREE.Mesh(new THREE.PlaneGeometry(1.65, 0.44), this.mats.labPlaquePtt);
+    pttExtPlaque.rotation.y = -Math.PI / 2;
+    pttExtPlaque.position.set(xWall - 0.02, 10.82, -18.0);
+    this.scene.add(pttExtPlaque);
 
-    // Continuous Floor Slabs & Overhanging Roof Eave Slab
+    // Walkable 3F Khu Hiệu Bộ Balcony Corridor & `Phòng Truyền Thống 50 Năm` Floor (`Y = 7.90`, strictly above 3F slab `7.85`!)
+    this.floors.push(
+      { minX: xFront + 0.25, maxX: xWall + 0.3, minZ: zMin + 0.4, maxZ: -7.6, baseY: 7.9, minPlayerY: 6.5, maxPlayerY: 9.8 },
+      { minX: xWall, maxX: xBack - 0.3, minZ: -24.5, maxZ: -11.5, baseY: 7.9, minPlayerY: 6.5, maxPlayerY: 9.8 }
+    );
+    // 3F balcony corridor safety collider along white balusters so visitors can step out safely onto the balcony!
+    this.colliders.push({ minX: xFront, maxX: xFront + 0.38, minY: f3Y, maxY: f3Y + 1.4, minZ: zMin, maxZ: -7.5 });
+
+    // Continuous Floor Slabs (top strictly at f2Y / f3Y -> ZERO coplanar Z-fighting with 3F `pttCreamGlossTile` at 7.90!) & Overhanging Roof Eave Slab
     for (const fy of [f2Y, f3Y]) {
-      this.addBox(xBack - xFront + 0.2, 0.3, len + 0.2, this.mats.ivoryAdminWall, (xFront + xBack) * 0.5, fy, zCenter, false, true, 2.6);
+      this.addBox(xBack - xFront + 0.2, 0.28, len + 0.2, this.mats.ivoryAdminWall, (xFront + xBack) * 0.5, fy - 0.14, zCenter, false, true, 2.6);
     }
     this.addBox(xBack - xFront + 0.75, 0.36, len + 0.75, this.mats.ivoryAdminWall, (xFront + xBack) * 0.5, eaveY, zCenter, false, true, 2.6);
 
@@ -1523,7 +1562,14 @@ export class CampusBuilder {
         const balZ = bz0 + 0.55 + (b / (balCount - 1)) * (span - 0.55);
         this.addBox(0.12, 0.72, 0.12, this.mats.creamTrim, xFront + 0.25, f3Y + 0.62, balZ, false, false, 1.2);
       }
-      this.addRecessedWindow(xWall - 0.04, f3Y + 1.92, bzc, 2.4, 1.6, 'x-');
+      // Keep 3F corridor windows cleanly flanking the open double doorway at Z = -18.0!
+      if (i === 2) {
+        this.addRecessedWindow(xWall - 0.04, f3Y + 1.92, -21.8, 2.05, 1.58, 'x-');
+      } else if (i === 3) {
+        this.addRecessedWindow(xWall - 0.04, f3Y + 1.92, -14.2, 2.05, 1.58, 'x-');
+      } else {
+        this.addRecessedWindow(xWall - 0.04, f3Y + 1.92, bzc, 2.4, 1.6, 'x-');
+      }
     }
 
     // DARK-BLUE BILINGUAL PORTICO MOTTO SIGN above Ground Floor (`adminBlueSign`, facing -X!)
@@ -1572,6 +1618,9 @@ export class CampusBuilder {
         this.addAcCondenserUnit(xBack + 0.02, fy + 0.7, -22.5, 'x+');
       }
     }
+
+    // BUILD WALKABLE `PHÒNG TRUYỀN THỐNG 50 NĂM` INSIDE HOLLOWED 3F KHU HIỆU BỘ (`Z = -24.5..-11.5, Y = 7.90`)!
+    buildTraditionalRoom50Yr(this.scene, this.mats, this.colliders, (x, y, z) => this.addCeilingFan(x, y, z));
 
     // LIGHT SAGE-GREEN CORRUGATED HIPPED ROOF (`sageGreenRoof`) with ridge/hip caps & downspouts!
     this.addDetailedHippedRoof((xFront + xBack) * 0.5, eaveY + 0.18, zCenter, xBack - xFront + 1.8, len + 1.8, 3.05, this.mats.sageGreenRoof);
@@ -1899,10 +1948,13 @@ export class CampusBuilder {
       });
     }
 
-    // Walkable Floor Zones: Ground Corridor + Walkable Rooms + Floor 2 Balcony + Floor 3 Balcony!
+    // Walkable Floor Zones: Ground Corridor + 1F Lab + 2F Balcony + 2F VI TÍNH 1 + 2F Thư Viện + 3F Balcony!
     this.floors.push(
-      { minX: xMin, maxX: xMax, minZ: zBack + 0.3, maxZ: zFront + 0.2, baseY: f1Y, minPlayerY: -0.5, maxPlayerY: 2.0 },
+      { minX: xMin, maxX: xMax, minZ: zWall - 0.2, maxZ: zFront + 0.2, baseY: f1Y, minPlayerY: -0.5, maxPlayerY: 2.0 },
+      { minX: -10.35, maxX: -2.05, minZ: zBack + 0.3, maxZ: zWall + 0.1, baseY: 0.52, minPlayerY: -0.5, maxPlayerY: 2.0 },
       { minX: xMin, maxX: xMax, minZ: zWall - 0.2, maxZ: zFront + 0.1, baseY: f2Y, minPlayerY: 3.1, maxPlayerY: 5.6 },
+      { minX: -10.35, maxX: -2.05, minZ: zBack + 0.3, maxZ: zWall + 0.1, baseY: 4.22, minPlayerY: 3.1, maxPlayerY: 5.6 },
+      { minX: 9.2, maxX: 17.5, minZ: zBack + 0.3, maxZ: zWall + 0.1, baseY: 4.22, minPlayerY: 3.1, maxPlayerY: 5.6 },
       { minX: xMin, maxX: xMax, minZ: zWall - 0.2, maxZ: zFront + 0.1, baseY: f3Y, minPlayerY: 6.8, maxPlayerY: 9.8 }
     );
 
@@ -1969,31 +2021,37 @@ export class CampusBuilder {
     }
 
     // CORRIDOR WALLS, GREY-BLUE ALUMINUM MULTI-PANE WINDOWS, ROOM PLAQUES & WALKABLE DOORS
-    const buildCorridorBayWall = (x0: number, x1: number, fy: number, h: number, openDoor: boolean) => {
+    const buildCorridorBayWall = (x0: number, x1: number, fy: number, h: number, doorCenterX?: number) => {
       const len = x1 - x0;
       const cx = (x0 + x1) * 0.5;
-      if (openDoor) {
+      if (doorCenterX !== undefined) {
         const doorW = 2.0;
         const doorH = 2.48;
-        const sideW = (len - doorW) * 0.5;
-        this.addBox(sideW, h, 0.28, this.mats.stageWhiteWall, x0 + sideW * 0.5, fy + h * 0.5, zWall, true, true, 2.6);
-        this.addBox(sideW, h, 0.28, this.mats.stageWhiteWall, x1 - sideW * 0.5, fy + h * 0.5, zWall, true, true, 2.6);
-        this.addBox(doorW, h - doorH, 0.28, this.mats.stageWhiteWall, cx, fy + doorH + (h - doorH) * 0.5, zWall, false, true, 2.4);
+        const d0 = doorCenterX - doorW * 0.5;
+        const d1 = doorCenterX + doorW * 0.5;
+        const leftW = d0 - x0;
+        const rightW = x1 - d1;
+        if (leftW > 0.04) {
+          this.addBox(leftW, h, 0.28, this.mats.stageWhiteWall, x0 + leftW * 0.5, fy + h * 0.5, zWall, true, true, 2.6);
+        }
+        if (rightW > 0.04) {
+          this.addBox(rightW, h, 0.28, this.mats.stageWhiteWall, d1 + rightW * 0.5, fy + h * 0.5, zWall, true, true, 2.6);
+        }
+        this.addBox(doorW, h - doorH, 0.28, this.mats.stageWhiteWall, doorCenterX, fy + doorH + (h - doorH) * 0.5, zWall, false, true, 2.4);
         // Finished dark mahogany door jamb trim around wide 2.0m opening
-        this.addBox(0.06, doorH, 0.32, this.mats.mahoganyWood, cx - doorW * 0.5 + 0.03, fy + doorH * 0.5, zWall, false, false, 0);
-        this.addBox(0.06, doorH, 0.32, this.mats.mahoganyWood, cx + doorW * 0.5 - 0.03, fy + doorH * 0.5, zWall, false, false, 0);
-        this.addBox(doorW, 0.06, 0.32, this.mats.mahoganyWood, cx, fy + doorH - 0.03, zWall, false, false, 0);
-        // Open dark mahogany door leaf swung wide flat against interior left wall (100% clear of 2.0m doorway!)
-        this.addBox(1.02, 2.42, 0.08, this.mats.mahoganyWood, cx - doorW * 0.5 - 0.56, fy + 1.21, zWall - 0.36, false, false, 0);
+        this.addBox(0.06, doorH, 0.32, this.mats.mahoganyWood, d0 + 0.03, fy + doorH * 0.5, zWall, false, false, 0);
+        this.addBox(0.06, doorH, 0.32, this.mats.mahoganyWood, d1 - 0.03, fy + doorH * 0.5, zWall, false, false, 0);
+        this.addBox(doorW, 0.06, 0.32, this.mats.mahoganyWood, doorCenterX, fy + doorH - 0.03, zWall, false, false, 0);
+        // Open dark mahogany door leaf swung wide flat against interior wall (100% clear of 2.0m doorway!)
+        const leafX = leftW > rightW ? d0 - 0.56 : d1 + 0.56;
+        this.addBox(1.02, 2.42, 0.08, this.mats.mahoganyWood, leafX, fy + 1.21, zWall - 0.34, false, false, 0);
       } else {
         this.addBox(len, h, 0.28, this.mats.stageWhiteWall, cx, fy + h * 0.5, zWall, true, true, 2.6);
       }
     };
 
     const plaqueBio = makeArchitecturalPlaqueMat(['PHÒNG THÍ NGHIỆM', 'SINH HỌC'], '#1e3a8a', '#ffffff', '#e2e8f0');
-    const plaqueChem = makeArchitecturalPlaqueMat(['PHÒNG THÍ NGHIỆM', 'HÓA HỌC'], '#1e3a8a', '#ffffff', '#e2e8f0');
-    const plaqueIT = makeArchitecturalPlaqueMat(['PHÒNG VI TÍNH 1'], '#1e3a8a', '#ffffff', '#e2e8f0');
-    const plaqueTrad = makeArchitecturalPlaqueMat(['PHÒNG TRUYỀN THỐNG', 'THPT SỐ 1 TƯ NGHĨA'], '#b91c1c', '#fef08a', '#facc15');
+    const plaquePhys = makeArchitecturalPlaqueMat(['PHÒNG THÍ NGHIỆM', 'VẬT LÝ'], '#1e3a8a', '#fef08a', '#facc15');
 
     [f1Y, f2Y, f3Y].forEach((fy, fIdx) => {
       const h = 3.56;
@@ -2005,8 +2063,12 @@ export class CampusBuilder {
         // End Bays (i = 0 and i = 9) hold the walkable concrete staircases!
         if (i === 0 || i === bays - 1) continue;
 
-        const isTradDoor = fIdx === 0 && i === 7;
-        buildCorridorBayWall(bx0, bx1, fy, h, isTradDoor);
+        const isChemLabDoor = fIdx === 0 && i === 2;  // 1F Left: Phòng Thí Nghiệm Hóa – Sinh (X = -6.2)
+        const isCompLabDoor = fIdx === 1 && i === 2;  // 2F Left: Phòng Tin Học VI TÍNH 1 (X = -6.2)
+        const isLibDoor = fIdx === 1 && i === 7;      // 2F Right: Thư Viện Trường (X = +13.2)
+        const doorX = isChemLabDoor || isCompLabDoor ? -6.2 : isLibDoor ? 13.2 : undefined;
+
+        buildCorridorBayWall(bx0, bx1, fy, h, doorX);
 
         // Corridor ceiling fluorescent light fixture in every other bay
         if (i % 2 === 1) {
@@ -2016,12 +2078,20 @@ export class CampusBuilder {
           this.scene.add(tube);
         }
 
-        if (isTradDoor) {
-          const pl = new THREE.Mesh(new THREE.PlaneGeometry(1.38, 0.42), plaqueTrad);
-          pl.position.set(bxc, fy + 2.74, zWall + 0.16);
+        if (isChemLabDoor) {
+          const pl = new THREE.Mesh(new THREE.PlaneGeometry(1.62, 0.42), this.mats.labPlaqueChem);
+          pl.position.set(-6.2, fy + 2.76, zWall + 0.16);
+          this.scene.add(pl);
+        } else if (isCompLabDoor) {
+          const pl = new THREE.Mesh(new THREE.PlaneGeometry(1.52, 0.42), this.mats.labPlaqueComp);
+          pl.position.set(-6.2, fy + 2.76, zWall + 0.16);
+          this.scene.add(pl);
+        } else if (isLibDoor) {
+          const pl = new THREE.Mesh(new THREE.PlaneGeometry(1.48, 0.42), this.mats.labPlaqueLib);
+          pl.position.set(13.2, fy + 2.76, zWall + 0.16);
           this.scene.add(pl);
         } else {
-          if (i % 3 === 1 && fIdx > 0) {
+          if (i % 3 === 1 && fIdx > 0 && !(fIdx === 1 && (i === 1 || i === 7))) {
             this.addBox(1.32, 2.32, 0.12, this.mats.mahoganyWood, bxc - 0.75, fy + 1.16, zWall + 0.12, false, true, 0);
             this.addRecessedWindow(bxc + 0.8, fy + 1.9, zWall + 0.12, 1.38, 1.62, 'z+');
           } else {
@@ -2032,12 +2102,8 @@ export class CampusBuilder {
             const pl = new THREE.Mesh(new THREE.PlaneGeometry(1.1, 0.34), plaqueBio);
             pl.position.set(bxc, fy + 2.92, zWall + 0.16);
             this.scene.add(pl);
-          } else if (fIdx === 0 && i === 2) {
-            const pl = new THREE.Mesh(new THREE.PlaneGeometry(1.1, 0.34), plaqueChem);
-            pl.position.set(bxc, fy + 2.92, zWall + 0.16);
-            this.scene.add(pl);
-          } else if (fIdx === 1 && i === 1) {
-            const pl = new THREE.Mesh(new THREE.PlaneGeometry(0.98, 0.3), plaqueIT);
+          } else if (fIdx === 0 && i === 7) {
+            const pl = new THREE.Mesh(new THREE.PlaneGeometry(1.35, 0.38), plaquePhys);
             pl.position.set(bxc, fy + 2.92, zWall + 0.16);
             this.scene.add(pl);
           }
@@ -2102,9 +2168,14 @@ export class CampusBuilder {
     buildEndStairTower(xMin + 0.2, xMin + bayW - 0.2);
     buildEndStairTower(xMax - bayW + 0.2, xMax - 0.2);
 
-    // WALKABLE GROUND-FLOOR INTERIOR: PHÒNG TRUYỀN THỐNG 50 NĂM (X = +10.0..+17.8, Z = -94.8..-102.6)
-    // (Note: LỚP 12A08 – K43 is built in its authentic real home at the far-west ground-floor end of Dãy C!)
-    this.buildTraditionRoomInterior(10.0, 17.8, -102.6, -94.8, f1Y);
+    // BUILD 3 WALKABLE STAGE & LAB BLOCK INTERIORS:
+    // 1) 1F Left: Phòng Thí Nghiệm Hóa – Sinh (X = -10.35..-2.05, Y = 0.52)
+    // 2) 2F Left: Phòng Tin Học VI TÍNH 1 (X = -10.35..-2.05, Y = 4.22)
+    // 3) 2F Right: Thư Viện Trường & Kho Sách (X = +9.2..+17.5, Y = 4.22)
+    const fanHook = (x: number, y: number, z: number) => this.addCeilingFan(x, y, z);
+    buildChemBioLab(this.scene, this.mats, this.colliders, fanHook);
+    buildComputerLabViTinh1(this.scene, this.mats, this.colliders, fanHook);
+    buildLibraryAndStacks(this.scene, this.mats, this.colliders, fanHook);
 
     // DARK TEAL-GREEN CORRUGATED HIPPED ROOF (`tealStageRoof`) w/ 3D ridge/hip caps, gutters & downspouts!
     this.addDetailedHippedRoof(xCenter, eaveY + 0.18, zCenter, width + 2.0, depth + 2.0, 3.25, this.mats.tealStageRoof);
@@ -2413,13 +2484,6 @@ export class CampusBuilder {
     mHand.position.set(-64.55, floorY + 2.96, teachZ + 0.08);
     this.scene.add(clockRim, clockFace, hHand, mHand);
 
-    const pennantFlag = new THREE.Mesh(
-      new THREE.PlaneGeometry(0.28, 0.42),
-      new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.65 })
-    );
-    pennantFlag.position.set(-65.2, floorY + 2.52, teachZ + 0.05);
-    this.scene.add(pennantFlag);
-
     // Teacher Desk on left side near podium & windows
     this.addBox(1.38, 0.78, 0.72, this.mats.mahoganyWood, -64.45, floorY + 0.56, teachZ + 1.8, true, false, 0);
 
@@ -2511,54 +2575,13 @@ export class CampusBuilder {
       this.addCeilingFan(centerX, floorY + 3.16, bz); // hub at Y = 3.66m!
     }
 
-    // 7. Bright Warm 3-Point Photographic Interior Lighting inside LỚP 12A08 – K43!
-    const mainRoomLight = new THREE.PointLight(0xfff6e5, 12.0, 16, 1.5);
-    mainRoomLight.position.set(centerX, floorY + 2.85, cz);
-    const boardFillLight = new THREE.PointLight(0xfffcf4, 9.0, 11, 1.5);
-    boardFillLight.position.set(centerX, floorY + 2.45, teachZ + 1.85);
-    const windowBounceLight = new THREE.PointLight(0xeef9ff, 6.5, 10, 1.6);
-    windowBounceLight.position.set(xBack + 1.5, floorY + 1.95, cz);
-    this.scene.add(mainRoomLight, boardFillLight, windowBounceLight);
-  }
+    // 7. Bright Warm Interior Lighting inside LỚP 12A08 – K43 (1 high-efficiency PointLight to preserve 60 FPS!)
+    const mainRoomLight = new THREE.PointLight(0xfff6e5, 18.0, 18, 1.25);
+    mainRoomLight.position.set(centerX, floorY + 2.85, cz - 0.6);
+    this.scene.add(mainRoomLight);
 
-  private buildTraditionRoomInterior(x0: number, x1: number, z0: number, z1: number, fy: number): void {
-    const cx = (x0 + x1) * 0.5;
-    const cz = (z0 + z1) * 0.5;
-    const w = x1 - x0;
-    const d = z1 - z0;
-
-    const fl = new THREE.Mesh(new THREE.PlaneGeometry(w, d), this.mats.classroomTanTile);
-    fl.rotation.x = -Math.PI / 2;
-    fl.position.set(cx, fy + 0.02, cz);
-    fl.receiveShadow = true;
-    this.scene.add(fl);
-
-    this.addBox(0.24, 3.58, d, this.mats.stageWhiteWall, x0, fy + 1.79, cz, true, false, 2.4);
-    this.addBox(0.24, 3.58, d, this.mats.stageWhiteWall, x1, fy + 1.79, cz, true, false, 2.4);
-
-    // Red-Gold 50-Year Heritage Board mounted on rear wall
-    this.addBox(4.8, 2.15, 0.1, this.mats.mahoganyWood, cx, fy + 1.92, z0 + 0.24, false, false, 0);
-    const board = new THREE.Mesh(new THREE.PlaneGeometry(4.65, 2.02), this.mats.traditionBoard);
-    board.position.set(cx, fy + 1.92, z0 + 0.31);
-    this.scene.add(board);
-
-    // Mahogany & Glass Trophy Showcase with 4 Golden Academic Cups!
-    this.addBox(3.8, 0.88, 1.05, this.mats.mahoganyWood, cx, fy + 0.44, cz, true, false, 0);
-    const glassCase = new THREE.Mesh(new THREE.BoxGeometry(3.7, 0.72, 0.96), this.mats.glassWindow);
-    glassCase.position.set(cx, fy + 1.24, cz);
-    glassCase.userData.noGTAO = true;
-    this.scene.add(glassCase);
-
-    for (const tx of [cx - 1.25, cx - 0.42, cx + 0.42, cx + 1.25]) {
-      const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.08, 0.42, 12), this.mats.bronzeGold);
-      cup.position.set(tx, fy + 1.1, cz);
-      this.scene.add(cup);
-    }
-
-    this.addCeilingFan(cx, fy + 3.16, cz);
-    const tradLight = new THREE.PointLight(0xfff4df, 5.5, 13, 1.8);
-    tradLight.position.set(cx, fy + 2.8, cz);
-    this.scene.add(tradLight);
+    // 8. 2025–2026 Micro-Detail Upgrade (`maroonBaseboard`, 20L water jug, `NỘI QUY HỌC SINH`, 4 fan dials + CCTV, green tablecloth + vase, rear Bác Hồ banner + flag garland + First-Aid chart, corridor yellow notice!)
+    upgradeClass12A08MicroDetails(this.scene, this.mats, this.colliders);
   }
 
   private addCeilingFan(x: number, y: number, z: number): void {
@@ -2618,43 +2641,87 @@ export class CampusBuilder {
       this.addBox(9.2, 0.12, 0.12, this.mats.aluminumFrame, nxX, 3.16, pz, false, false, 0);
     }
 
-    // 2. NW MULTI-PURPOSE GYMNASIUM (`Nhà Đa Năng`, X = +50..+76, Z = -54..-80) + Outdoor Concrete Court!
+    // 2. NW MULTI-PURPOSE GYMNASIUM (`Nhà Tập Đa Năng`, HOLLOW WALKABLE SHELL: X = +50..+76, Z = -80..-54, floorY = 0.65!)
     const gmX = 63.0;
     const gmZ = -67.0;
     const gmW = 26.0;
     const gmD = 26.0;
     const gmEaveY = 9.2;
-    this.addBox(gmW + 0.6, 0.45, gmD + 0.6, this.mats.gateDarkPlinth, gmX, 0.225, gmZ, false, true, 2.4);
-    this.addBox(gmW - 2.6, gmEaveY - 0.45, gmD - 2.6, this.mats.ivoryAdminWall, gmX, 0.45 + (gmEaveY - 0.45) * 0.5, gmZ, true, true, 3.0);
-    // Wraparound lower colonnade verandah roof (`y = 3.7m`)
-    this.addBox(gmW + 0.4, 0.34, gmD + 0.4, this.mats.creamTrim, gmX, 3.72, gmZ, false, true, 2.6);
-    for (let i = 0; i <= 5; i++) {
-      const cx = gmX - gmW * 0.5 + 0.3 + (i / 5) * (gmW - 0.6);
-      this.addBox(0.45, 3.3, 0.45, this.mats.ivoryAdminWall, cx, 2.05, gmZ + gmD * 0.5 - 0.3, true, true, 2.0);
-      this.addBox(0.45, 3.3, 0.45, this.mats.ivoryAdminWall, cx, 2.05, gmZ - gmD * 0.5 + 0.3, true, true, 2.0);
+    const gmWallH = gmEaveY - 0.6;
+    const gmWallY = 0.6 + gmWallH * 0.5;
+
+    // Ground plinth strictly below interior court floor (Y = 0.60 < 0.65 -> ZERO Z-fighting!)
+    this.addBox(gmW + 0.6, 0.6, gmD + 0.6, this.mats.gateDarkPlinth, gmX, 0.3, gmZ, false, true, 2.4);
+    // Hollow 4 Perimeter Walls (`0.40m` thick: interior clear court X ∈ [+50.4, +75.6], Z ∈ [-79.6, -54.4]!)
+    this.addBox(0.4, gmWallH, gmD, this.mats.ivoryAdminWall, 50.2, gmWallY, gmZ, true, true, 3.0);
+    this.addBox(0.4, gmWallH, gmD, this.mats.ivoryAdminWall, 75.8, gmWallY, gmZ, true, true, 3.0);
+    this.addBox(gmW, gmWallH, 0.4, this.mats.ivoryAdminWall, gmX, gmWallY, -79.8, true, true, 3.0);
+    // Front Wall (`Z = -54.2`, facing +Z) SPLIT cleanly around wide 5.6m × 3.2m open 4-leaf entrance (`X ∈ [60.2, 65.8]`)!
+    this.addBox(10.2, gmWallH, 0.4, this.mats.ivoryAdminWall, 55.1, gmWallY, -54.2, true, true, 3.0);
+    this.addBox(10.2, gmWallH, 0.4, this.mats.ivoryAdminWall, 70.9, gmWallY, -54.2, true, true, 3.0);
+    this.addBox(5.6, gmEaveY - 3.85, 0.4, this.mats.ivoryAdminWall, gmX, 3.85 + (gmEaveY - 3.85) * 0.5, -54.2, false, true, 2.8);
+    // Open dark olive-grey 4-leaf door jambs & folded side leaves cleanly outside 5.6m entrance opening!
+    this.addBox(0.12, 3.2, 0.46, this.mats.darkSteelRail, 60.26, 2.25, -54.2, false, false, 0);
+    this.addBox(0.12, 3.2, 0.46, this.mats.darkSteelRail, 65.74, 2.25, -54.2, false, false, 0);
+    this.addBox(5.6, 0.12, 0.46, this.mats.darkSteelRail, gmX, 3.82, -54.2, false, false, 0);
+    this.addBox(0.1, 3.1, 1.35, this.mats.darkSteelRail, 59.95, 2.2, -53.45, false, false, 0);
+    this.addBox(0.1, 3.1, 1.35, this.mats.darkSteelRail, 66.05, 2.2, -53.45, false, false, 0);
+
+    // 2025 Exterior Porch Upgrade (`HALLS_AND_PROPS_SPEC.md`): 6 Polished BLACK GRANITE Steps + Glossy BLACK GRANITE Square Columns!
+    this.addBox(gmW + 0.6, 0.62, 2.6, this.mats.blackGranitePolished, gmX, 0.31, -52.7, false, true, 2.2);
+    this.addBox(gmW + 0.8, 0.34, 2.9, this.mats.creamTrim, gmX, 4.12, -52.6, false, true, 2.6);
+    for (const cx of [50.8, 55.4, 59.8, 66.2, 70.6, 75.2]) {
+      this.addBox(0.48, 3.45, 0.48, this.mats.blackGranitePolished, cx, 2.34, -51.75, true, true, 1.8);
     }
-    // High dark horizontal clerestory strip windows on North, South & East hall walls
+    for (let st = 0; st < 6; st++) {
+      const sh = 0.105 * (st + 1);
+      this.addBox(8.6, sh, 0.36, this.mats.blackGranitePolished, gmX, sh * 0.5, -49.55 - st * 0.34, false, true, 1.6);
+    }
+    // Walkable Gym Court Floor + Porch + 6-Step Black Granite Ramp!
+    this.floors.push(
+      {
+        minX: gmX - 4.4,
+        maxX: gmX + 4.4,
+        minZ: -51.6,
+        maxZ: -49.3,
+        baseY: 0.65,
+        endY: 0.04,
+        slopeAxis: 'z',
+        minPlayerY: -0.4,
+        maxPlayerY: 1.8
+      },
+      { minX: 50.3, maxX: 75.7, minZ: -79.7, maxZ: -51.5, baseY: 0.65, minPlayerY: -0.4, maxPlayerY: 2.8 }
+    );
+
+    // High dark horizontal clerestory strip windows on North, South, East & West hall exterior faces (cleanly outside 0.40m walls!)
     for (const s of [-1, 1]) {
-      for (const ox of [-6.5, 0, 6.5]) {
-        this.addRecessedWindow(gmX + ox, 6.9, gmZ + s * (gmD * 0.5 - 1.28), 5.2, 1.45, s > 0 ? 'z+' : 'z-', {
+      for (const ox of [-6.8, 0, 6.8]) {
+        this.addRecessedWindow(gmX + ox, 7.1, gmZ + s * (gmD * 0.5 + 0.02), 5.2, 1.35, s > 0 ? 'z+' : 'z-', {
           hasBars: false,
           allowAjar: false
         });
       }
-      for (const oz of [-6.5, 0, 6.5]) {
-        this.addRecessedWindow(gmX + s * (gmW * 0.5 - 1.28), 6.9, gmZ + oz, 5.2, 1.45, s > 0 ? 'x+' : 'x-', {
+      for (const oz of [-6.8, 0, 6.8]) {
+        this.addRecessedWindow(gmX + s * (gmW * 0.5 + 0.02), 7.1, gmZ + oz, 5.2, 1.35, s > 0 ? 'x+' : 'x-', {
           hasBars: false,
           allowAjar: false
         });
       }
     }
     const gymSign = new THREE.Mesh(
-      new THREE.PlaneGeometry(5.6, 0.78),
-      makeArchitecturalPlaqueMat(['NHÀ ĐA NĂNG THPT SỐ 1 TƯ NGHĨA'], '#1e40af', '#ffffff', '#fef08a')
+      new THREE.PlaneGeometry(5.8, 0.78),
+      makeArchitecturalPlaqueMat(['NHÀ TẬP ĐA NĂNG THPT SỐ 1 TƯ NGHĨA'], '#1e40af', '#ffffff', '#fef08a')
     );
-    gymSign.position.set(gmX, 4.35, gmZ + gmD * 0.5 + 0.24);
+    gymSign.position.set(gmX, 4.68, -51.12);
     this.scene.add(gymSign);
     this.addDetailedHippedRoof(gmX, gmEaveY, gmZ, gmW + 1.8, gmD + 1.8, 3.4, this.mats.sageGreenRoof);
+    // Silver corrugated interior roof underside ceiling so looking up past exposed steel trusses inside gym shows authentic metal decking (zero sky leak!)
+    const gymRoofUnderside = new THREE.Mesh(
+      createHippedRoofGeo(gmW + 0.4, gmD + 0.4, 3.25, 0.06),
+      new THREE.MeshStandardMaterial({ color: 0xcbd5e1, roughness: 0.56, metalness: 0.32, side: THREE.BackSide })
+    );
+    gymRoofUnderside.position.set(gmX, gmEaveY - 0.08, gmZ);
+    this.scene.add(gymRoofUnderside);
     this.addContactAO(gmX, gmZ, gmW + 4.0, gmD + 4.0);
 
     // 3. FAR-SOUTH CLASSROOM WING `DÃY C` (X = -56..-66, Z = -32..-118, 86m long!)
@@ -2773,26 +2840,80 @@ export class CampusBuilder {
     this.addBox(10.0, 0.075, 0.035, this.mats.stageWhiteWall, vbX, 2.43, vbZ, false, false, 0);
     this.addBox(9.9, 0.04, 0.025, this.mats.stageWhiteWall, vbX, 1.42, vbZ, false, false, 0);
 
-    // 5. SW AUDITORIUM (`Hội Trường`, X = -26..-44, Z = -114..-138, oliveAuditoriumRoof!)
+    // 5. SW AUDITORIUM (`Hội Trường`, HOLLOW WALKABLE SHELL: X = -44..-26, Z = -138..-114, floorY = 0.72, ceilingY = 6.2!)
     const auX = -35.0;
     const auZ = -126.0;
     const auW = 18.0;
     const auD = 24.0;
     const auEave = 7.2;
-    this.addBox(auW + 0.5, 0.5, auD + 0.5, this.mats.gateDarkPlinth, auX, 0.25, auZ, false, true, 2.4);
-    this.addBox(auW, auEave - 0.5, auD, this.mats.ivoryAdminWall, auX, 0.5 + (auEave - 0.5) * 0.5, auZ, true, true, 2.8);
-    // Entrance portico facing +Z into South Courtyard + steps + architectural front windows!
-    this.addBox(8.6, 0.32, 2.4, this.mats.creamTrim, auX, 3.85, auZ + auD * 0.5 + 1.1, false, true, 2.0);
-    for (let st = 0; st < 3; st++) {
-      this.addBox(7.8, 0.16 * (st + 1), 0.38, this.mats.sidewalkConcrete, auX, 0.08 * (st + 1), auZ + auD * 0.5 + 2.45 - st * 0.34, false, true, 1.8);
+    const auWallH = auEave - 0.68;
+    const auWallY = 0.68 + auWallH * 0.5;
+
+    // Ground plinth strictly below interior cream floor (`0.68 < 0.72` -> ZERO Z-fighting!)
+    this.addBox(auW + 0.5, 0.68, auD + 0.5, this.mats.gateDarkPlinth, auX, 0.34, auZ, false, true, 2.4);
+    // Hollow 4 Perimeter Walls (`0.40m` thick: interior clear shell X ∈ [-43.6, -26.4], Z ∈ [-137.6, -114.4]!)
+    this.addBox(0.4, auWallH, auD, this.mats.ivoryAdminWall, -43.8, auWallY, auZ, true, true, 2.8);
+    this.addBox(0.4, auWallH, auD, this.mats.ivoryAdminWall, -26.2, auWallY, auZ, true, true, 2.8);
+    this.addBox(auW, auWallH, 0.4, this.mats.ivoryAdminWall, auX, auWallY, -137.8, true, true, 2.8);
+    // Front Wall (`Z = -114.2`, facing +Z) SPLIT cleanly around wide 3.2m × 2.9m open double entrance (`X ∈ [-36.6, -33.4]`)!
+    this.addBox(7.4, auWallH, 0.4, this.mats.ivoryAdminWall, -40.3, auWallY, -114.2, true, true, 2.8);
+    this.addBox(7.4, auWallH, 0.4, this.mats.ivoryAdminWall, -29.7, auWallY, -114.2, true, true, 2.8);
+    this.addBox(3.2, auEave - 3.62, 0.4, this.mats.ivoryAdminWall, auX, 3.62 + (auEave - 3.62) * 0.5, -114.2, false, true, 2.6);
+    // Mahogany door jambs + open double mahogany leaves swung flat inside (100% clear of 3.2m opening!)
+    this.addBox(0.08, 2.9, 0.44, this.mats.mahoganyWood, -36.56, 2.17, -114.2, false, false, 0);
+    this.addBox(0.08, 2.9, 0.44, this.mats.mahoganyWood, -33.44, 2.17, -114.2, false, false, 0);
+    this.addBox(3.2, 0.08, 0.44, this.mats.mahoganyWood, auX, 3.58, -114.2, false, false, 0);
+    this.addBox(1.45, 2.82, 0.08, this.mats.mahoganyWood, -37.45, 2.13, -114.52, false, false, 0);
+    this.addBox(1.45, 2.82, 0.08, this.mats.mahoganyWood, -32.55, 2.13, -114.52, false, false, 0);
+    // Interior white ceiling slab at Y = 6.26 (underside cleanly at ceilingY = 6.20!)
+    this.addBox(auW - 0.4, 0.14, auD - 0.4, this.mats.stageWhiteWall, auX, 6.27, auZ, false, false, 2.8);
+
+    // 2025 Exterior Porch Upgrade (`HALLS_AND_PROPS_SPEC.md`): Maroon Corrugated Porch Awning (`audMaroonAwning`) + 6 Terracotta Steps!
+    this.addBox(9.4, 0.7, 2.3, this.mats.stageStepTile, auX, 0.35, -112.85, false, true, 1.8);
+    const auAwning = new THREE.Mesh(makeWorldUVBoxGeo(9.8, 0.14, 3.2, 2.2), this.mats.audMaroonAwning);
+    auAwning.position.set(auX, 3.92, -112.45);
+    auAwning.rotation.x = 0.14;
+    auAwning.castShadow = true;
+    auAwning.receiveShadow = true;
+    this.scene.add(auAwning);
+    for (let st = 0; st < 6; st++) {
+      const sh = 0.118 * (st + 1);
+      this.addBox(8.2, sh, 0.36, this.mats.stageStepTile, auX, sh * 0.5, -109.95 - st * 0.34, false, true, 1.6);
     }
-    for (const px of [-3.8, -1.5, 1.5, 3.8]) {
-      this.addBox(0.42, 3.4, 0.42, this.mats.ivoryAdminWall, auX + px, 2.15, auZ + auD * 0.5 + 2.0, true, true, 1.8);
+    for (const px of [-4.2, -2.0, 2.0, 4.2]) {
+      this.addBox(0.4, 3.3, 0.4, this.mats.ivoryAdminWall, auX + px, 2.35, -111.95, true, true, 1.8);
     }
-    this.addBox(3.0, 2.6, 0.14, this.mats.mahoganyWood, auX, 1.8, auZ + auD * 0.5 + 0.04, false, true, 0);
+    // Walkable Hội Trường Floor, 6-Step Entrance Ramp & Raised Rear Stage Deck (`Y = 1.42`)!
+    this.floors.push(
+      {
+        minX: auX - 4.2,
+        maxX: auX + 4.2,
+        minZ: -111.9,
+        maxZ: -109.7,
+        baseY: 0.72,
+        endY: 0.04,
+        slopeAxis: 'z',
+        minPlayerY: -0.4,
+        maxPlayerY: 1.8
+      },
+      { minX: -43.7, maxX: -26.3, minZ: -132.3, maxZ: -111.8, baseY: 0.72, minPlayerY: -0.4, maxPlayerY: 2.8 },
+      {
+        minX: -43.6,
+        maxX: -26.4,
+        minZ: -132.5,
+        maxZ: -131.5,
+        baseY: 1.42,
+        endY: 0.72,
+        slopeAxis: 'z',
+        minPlayerY: 0.4,
+        maxPlayerY: 2.8
+      },
+      { minX: -43.6, maxX: -26.4, minZ: -137.6, maxZ: -132.4, baseY: 1.42, minPlayerY: 0.6, maxPlayerY: 3.4 }
+    );
+
     // Framed architectural front windows flanking entrance + 3 upper transom windows on front wall!
-    this.addRecessedWindow(auX - 6.3, 2.35, auZ + auD * 0.5 + 0.04, 2.4, 2.1, 'z+', { frameMat: this.mats.mahoganyWood, allowAjar: false });
-    this.addRecessedWindow(auX + 6.3, 2.35, auZ + auD * 0.5 + 0.04, 2.4, 2.1, 'z+', { frameMat: this.mats.mahoganyWood, allowAjar: false });
+    this.addRecessedWindow(auX - 6.3, 2.45, auZ + auD * 0.5 + 0.04, 2.4, 2.1, 'z+', { frameMat: this.mats.mahoganyWood, allowAjar: false });
+    this.addRecessedWindow(auX + 6.3, 2.45, auZ + auD * 0.5 + 0.04, 2.4, 2.1, 'z+', { frameMat: this.mats.mahoganyWood, allowAjar: false });
     for (const ux of [-5.2, 0, 5.2]) {
       this.addRecessedWindow(auX + ux, 5.65, auZ + auD * 0.5 + 0.04, 2.6, 1.25, 'z+', { hasBars: false, allowAjar: false });
     }
@@ -2800,7 +2921,7 @@ export class CampusBuilder {
       new THREE.PlaneGeometry(4.4, 0.68),
       makeArchitecturalPlaqueMat(['HỘI TRƯỜNG', 'TRƯỜNG THPT SỐ 1 TƯ NGHĨA'], '#1e3a8a', '#fef08a', '#ffffff')
     );
-    auSign.position.set(auX, 4.45, auZ + auD * 0.5 + 2.34);
+    auSign.position.set(auX, 4.56, -110.95);
     this.scene.add(auSign);
     for (const oz of [-7.5, -2.5, 2.5, 7.5]) {
       this.addRecessedWindow(auX + auW * 0.5 + 0.04, 3.8, auZ + oz, 2.2, 2.6, 'x+', { allowAjar: false });

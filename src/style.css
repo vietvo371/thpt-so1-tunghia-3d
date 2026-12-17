@@ -1047,6 +1047,52 @@ button.glass-pill:active {
   color: #86efac;
 }
 
+.pill-tag.indoor {
+  background: rgba(245, 158, 11, 0.22);
+  color: #fde68a;
+}
+
+.map-filter-tabs {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: #0f1930;
+  padding: 2px 0 8px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.map-tab-btn {
+  flex: 1 1 auto;
+  min-height: 36px;
+  padding: 7px 12px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(255, 255, 255, 0.06);
+  color: #cbd5e1;
+  font-family: inherit;
+  font-size: 0.76rem;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.map-tab-btn:hover {
+  background: rgba(56, 189, 248, 0.18);
+  color: #fff;
+}
+
+.map-tab-btn.active {
+  background: linear-gradient(135deg, #2563eb, #0284c7);
+  border-color: rgba(125, 211, 252, 0.72);
+  color: #fff;
+  box-shadow: 0 4px 14px rgba(37, 99, 235, 0.35);
+}
+
 .btn-act {
   border: none;
   border-radius: 10px;
@@ -1332,6 +1378,17 @@ button.glass-pill:active {
 
   .modal-content {
     padding: 13px 15px 18px;
+  }
+
+  .map-filter-tabs {
+    gap: 5px;
+    flex-wrap: nowrap;
+  }
+
+  .map-tab-btn {
+    padding: 6px 7px;
+    font-size: 0.69rem;
+    min-height: 34px;
   }
 }
 

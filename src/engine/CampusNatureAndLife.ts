@@ -778,6 +778,7 @@ export class CampusNatureAndLife {
   private treeCanopies: SwayItem[] = [];
   private hangingSwings: SwayItem[] = [];
   private bombBellPivots: THREE.Object3D[] = [];
+  private benchIdx = 0;
 
   // Cached vertex-color foliage & shared prop materials (keeps batching bucket count minimal!)
   private foliageMats!: Record<FoliageVariant, THREE.MeshStandardMaterial>;
@@ -801,6 +802,7 @@ export class CampusNatureAndLife {
     this.buildMonumentIslandProps(colliders);
     this.buildPottedPalmsAndShrubs();
     this.buildParkedBicyclesAndMotorbikes();
+    this.buildCourtyardAndCorridorMicroProps(colliders);
     this.buildQL1AHighwayTraffic();
     this.buildDriftingPhuongPetals();
     this.batchNatureScene();
@@ -1426,22 +1428,31 @@ export class CampusNatureAndLife {
     this.bombBellPivots.push(pivot);
   }
 
-  /** Classic curved white terrazzo Vietnamese schoolyard stone bench (`ghế đá`) — single-material meshes for auto-batching! */
+  /** Classic curved Vietnamese schoolyard stone bench (`ghế đá`) cycling authentic alumni plaques (`A3`, `Đông Nam`, `50 Năm`)! */
   private addVietnameseStoneBench(x: number, z: number, rotY: number, colliders: ColliderBox[]): void {
+    const style = this.benchIdx++ % 3;
+    const seatMat = style === 1 ? this.mats.speckledGranite : this.stoneBenchSeatMat;
+    const plaqueMat =
+      style === 0
+        ? this.mats.benchInscriptionA3
+        : style === 1
+          ? this.mats.benchInscriptionDongNam
+          : this.stoneBenchBackMat;
+
     const g = new THREE.Group();
     g.position.set(x, 0, z);
     g.rotation.y = rotY;
 
-    // Two sculpted curved terrazzo legs
+    // Two sculpted curved terrazzo/granite legs
     for (const lx of [-0.54, 0.54]) {
-      const leg = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.42, 0.46), this.stoneBenchSeatMat);
+      const leg = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.42, 0.46), seatMat);
       leg.position.set(lx, 0.21, 0);
       leg.castShadow = true;
       leg.receiveShadow = true;
       g.add(leg);
 
       // Rear backrest brace strut
-      const strut = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.48, 0.08), this.stoneBenchSeatMat);
+      const strut = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.48, 0.08), seatMat);
       strut.position.set(lx, 0.62, -0.22);
       strut.rotation.x = -0.22;
       strut.castShadow = true;
@@ -1449,23 +1460,23 @@ export class CampusNatureAndLife {
       g.add(strut);
     }
 
-    // Thick gently curved terrazzo seat slab
-    const seat = new THREE.Mesh(new THREE.BoxGeometry(1.46, 0.065, 0.44), this.stoneBenchSeatMat);
+    // Thick gently curved terrazzo/granite seat slab
+    const seat = new THREE.Mesh(new THREE.BoxGeometry(1.46, 0.065, 0.44), seatMat);
     seat.position.set(0, 0.44, 0.02);
     seat.castShadow = true;
     seat.receiveShadow = true;
     g.add(seat);
 
-    // Gently reclined backrest slab + front alumni donation plaque (single-material so all 19 benches merge into 2 draw calls!)
+    // Gently reclined backrest slab + verbatim front alumni donation plaque (single-material for auto-batching!)
     const backGroup = new THREE.Group();
     backGroup.position.set(0, 0.76, -0.23);
     backGroup.rotation.x = -0.22;
 
-    const back = new THREE.Mesh(new THREE.BoxGeometry(1.46, 0.34, 0.055), this.stoneBenchSeatMat);
+    const back = new THREE.Mesh(new THREE.BoxGeometry(1.46, 0.34, 0.055), seatMat);
     back.castShadow = true;
     back.receiveShadow = true;
 
-    const plaque = new THREE.Mesh(new THREE.PlaneGeometry(1.44, 0.32), this.stoneBenchBackMat);
+    const plaque = new THREE.Mesh(new THREE.PlaneGeometry(1.44, 0.32), plaqueMat);
     plaque.position.z = 0.0295;
     plaque.castShadow = false;
     plaque.receiveShadow = true;
@@ -2118,13 +2129,221 @@ export class CampusNatureAndLife {
       veh.rotation.y = Math.PI + (rng() - 0.5) * 0.14;
       this.natureRoot.add(veh);
     }
+    // (Note: The sky-blue roofed pavilion beside Dãy B [X∈-28..-22, Z∈-44..-24] is the real Outdoor Căn-tin,
+    //  furnished by InteriorRoomsHalls.ts — bikes stay strictly in 65m Nhà Xe & Front-Left Bike Shed!)
+  }
 
-    // 3) Neat row of student bicycles under the Blue Bike Awning beside Dãy B (X = -24.5..-26.5, Z = -28..-41)
-    for (let i = 0; i < 7; i++) {
-      const bike = this.createRealisticBicycle(bikeColors[(i + 2) % bikeColors.length]);
-      bike.position.set(-25.4 + (i % 2) * 0.3, 0, -28.2 - i * 1.95);
-      bike.rotation.y = -Math.PI / 2 + (rng() - 0.5) * 0.16;
-      this.natureRoot.add(bike);
+  // =========================================================================
+  // 4B. AUTHENTIC 2025 COURTYARD & CORRIDOR MICRO-PROPS (SINK, 240L BINS, SWINGS, BOARDS, PA HORNS!)
+  // =========================================================================
+  private buildCourtyardAndCorridorMicroProps(colliders: ColliderBox[]): void {
+    const addStatic = (
+      geo: THREE.BufferGeometry,
+      mat: THREE.Material,
+      x: number,
+      y: number,
+      z: number,
+      rotX = 0,
+      rotY = 0,
+      rotZ = 0
+    ): void => {
+      const m = new THREE.Mesh(geo, mat);
+      m.position.set(x, y, z);
+      if (rotX || rotY || rotZ) m.rotation.set(rotX, rotY, rotZ);
+      m.castShadow = false; // Micro-props stay shadow-hygienic & auto-batch via batchStaticSubtree()!
+      m.receiveShadow = true;
+      this.natureRoot.add(m);
+    };
+
+    // 1) 6-FAUCET BRUSHED STAINLESS HANDWASHING TROUGH (`bồn rửa tay inox`) beside South end of Dãy A (X=+16.5, Z=-34.5)!
+    //    Exact match to 2025_vlog_outdoor_stainless_5faucet_sink.jpg!
+    const sinkX = 16.5;
+    const sinkZ = -34.5;
+    // Neat butter-yellow plumbing backsplash wall + concrete base plinth
+    addStatic(new THREE.BoxGeometry(0.22, 2.05, 2.75), this.mats.innerYellowWall, sinkX + 0.36, 1.025, sinkZ);
+    addStatic(new THREE.BoxGeometry(0.56, 0.28, 2.4), this.mats.planterCurb, sinkX + 0.04, 0.14, sinkZ);
+    // Brushed stainless-steel 2.24m long handwashing trough basin + central drain pipe
+    addStatic(new THREE.BoxGeometry(0.46, 0.34, 2.24), this.mats.chromeMetal, sinkX, 0.72, sinkZ);
+    addStatic(new THREE.BoxGeometry(0.38, 0.06, 2.16), this.mats.darkSteelRail, sinkX - 0.01, 0.87, sinkZ);
+    addStatic(new THREE.CylinderGeometry(0.032, 0.032, 0.56, 8), this.mats.chromeMetal, sinkX, 0.32, sinkZ);
+    // 6 chrome water faucets spaced cleanly along the stainless backsplash
+    for (let f = 0; f < 6; f++) {
+      const fz = sinkZ - 0.9 + f * 0.36;
+      addStatic(new THREE.CylinderGeometry(0.014, 0.014, 0.14, 6), this.mats.chromeMetal, sinkX + 0.18, 1.0, fz, 0, 0, Math.PI / 2);
+      addStatic(new THREE.CylinderGeometry(0.012, 0.012, 0.08, 6), this.mats.chromeMetal, sinkX + 0.12, 0.96, fz);
+      addStatic(new THREE.BoxGeometry(0.045, 0.02, 0.065), this.mats.aluminumFrame, sinkX + 0.18, 1.04, fz);
+    }
+    // Blue `CÔNG TRÌNH THANH NIÊN / TẮT KHI KHÔNG SỬ DỤNG` plaque + twin stainless towel-hook rails + 2-tier wire soap rack
+    addStatic(new THREE.PlaneGeometry(0.36, 0.45), this.mats.youthSwitchPlaque, sinkX + 0.24, 1.62, sinkZ, 0, -Math.PI / 2);
+    addStatic(new THREE.BoxGeometry(0.03, 0.04, 0.68), this.mats.chromeMetal, sinkX + 0.24, 1.32, sinkZ - 0.44);
+    addStatic(new THREE.BoxGeometry(0.03, 0.04, 0.68), this.mats.chromeMetal, sinkX + 0.24, 1.32, sinkZ + 0.44);
+    addStatic(new THREE.BoxGeometry(0.24, 0.32, 0.42), this.mats.aluminumFrame, sinkX + 0.13, 1.24, sinkZ + 1.02);
+    // Stack of 4 bright crimson plastic stools beside the handwashing trough
+    for (let s = 0; s < 4; s++) {
+      addStatic(new THREE.BoxGeometry(0.28, 0.05, 0.28), this.mats.crimsonStool, sinkX + 0.02, 0.44 + s * 0.06, sinkZ - 1.56);
+    }
+    for (const sx of [-0.11, 0.11]) {
+      for (const sz of [-0.11, 0.11]) {
+        addStatic(new THREE.BoxGeometry(0.032, 0.44, 0.032), this.mats.crimsonStool, sinkX + 0.02 + sx, 0.22, sinkZ - 1.56 + sz);
+      }
+    }
+    colliders.push({
+      minX: sinkX - 0.34,
+      maxX: sinkX + 0.52,
+      minY: 0,
+      maxY: 2.0,
+      minZ: sinkZ - 1.45,
+      maxZ: sinkZ + 1.45
+    });
+
+    // 2) PAIRED 240L BRIGHT-GREEN WHEELED PUBLIC TRASH BINS (`trashGreen240L`, matched to 2025_vlog_gym_exterior_green_trash_bins.jpg!)
+    const binPairs: [number, number, number][] = [
+      // Near Outdoor Căn-tin front entrance
+      [-21.6, -24.4, Math.PI / 2],
+      [-21.6, -25.22, Math.PI / 2],
+      // Near Nhà Tập Đa Năng (Gym) porch (cleanly beside west edge of black granite porch on concrete court!)
+      [49.1, -52.6, Math.PI / 2],
+      [49.1, -53.45, Math.PI / 2],
+      // Main Assembly Courtyard flanking Dãy A & Dãy B
+      [16.8, -37.8, -Math.PI / 2],
+      [16.8, -38.62, -Math.PI / 2],
+      [-11.5, -37.8, Math.PI / 2],
+      [-11.5, -38.62, Math.PI / 2],
+      // South Shady Courtyard along Dãy C
+      [-54.4, -55.0, Math.PI / 2],
+      [-54.4, -55.82, Math.PI / 2],
+      [-54.4, -88.0, Math.PI / 2],
+      [-54.4, -88.82, Math.PI / 2]
+    ];
+    for (const [bx, bz, rotY] of binPairs) {
+      const g = new THREE.Group();
+      g.position.set(bx, 0, bz);
+      g.rotation.y = rotY;
+      // Tapered 240L HDPE green body + lip collar + hinged domed lid
+      const body = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.25, 0.88, 4), this.mats.trashGreen240L);
+      body.rotation.y = Math.PI / 4;
+      body.position.y = 0.5;
+      body.receiveShadow = true;
+      const lid = new THREE.Mesh(new THREE.BoxGeometry(0.54, 0.08, 0.58), this.mats.trashGreen240L);
+      lid.position.set(0, 0.96, 0);
+      lid.receiveShadow = true;
+      const handle = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.016, 0.44, 6), this.tireMat);
+      handle.rotation.z = Math.PI / 2;
+      handle.position.set(0, 0.94, -0.32);
+      g.add(body, lid, handle);
+      // Twin rear rubber wheels
+      for (const wx of [-0.24, 0.24]) {
+        const w = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, 0.055, 10), this.tireMat);
+        w.rotation.z = Math.PI / 2;
+        w.position.set(wx, 0.1, -0.24);
+        g.add(w);
+      }
+      this.natureRoot.add(g);
+    }
+
+    // 3) 2 BLACK WROUGHT-IRON ALUMNI SWING BENCHES (`NIÊN KHÓA 1996-1999`) along Dãy C corridor alcoves (Z = -58, -86)!
+    //    Matched to 2025_vlog_day_c_stairwell_teal_wall_and_swing.jpg (static-batched inside natureRoot!)
+    for (const sz of [-58.0, -86.0]) {
+      const sw = new THREE.Group();
+      sw.position.set(-57.15, 0.48, sz); // Cleanly centered inside Dãy C corridor X∈[-58.1, -56.0], floorY=0.48!
+      sw.rotation.y = Math.PI / 2; // Facing +X toward South Courtyard!
+      const swW = 1.54;
+      const swH = 1.78;
+      const legAng = Math.atan2(0.42, swH);
+      const legLen = Math.hypot(swH, 0.42);
+      for (const sx of [-swW * 0.5, swW * 0.5]) {
+        for (const fz of [-0.42, 0.42]) {
+          const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.022, legLen, 6), this.mats.darkSteelRail);
+          leg.position.set(sx, swH * 0.5, fz * 0.5);
+          leg.rotation.x = fz > 0 ? -legAng : legAng;
+          sw.add(leg);
+        }
+        const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.016, 0.84, 6), this.mats.darkSteelRail);
+        bar.rotation.x = Math.PI / 2;
+        bar.position.set(sx, 0.03, 0);
+        sw.add(bar);
+      }
+      const topBar = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.024, swW + 0.08, 8), this.mats.darkSteelRail);
+      topBar.rotation.z = Math.PI / 2;
+      topBar.position.set(0, swH, 0);
+      // Heritage top nameplate bar
+      const headerBar = new THREE.Mesh(new THREE.BoxGeometry(0.92, 0.2, 0.03), this.mats.darkSteelRail);
+      headerBar.position.set(0, swH + 0.12, 0);
+      sw.add(topBar, headerBar);
+      // Twin iron suspension chains + maroon-red slatted steel 2-seater bench
+      for (const sx of [-0.56, 0.56]) {
+        const chain = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 1.24, 5), this.mats.chromeMetal);
+        chain.position.set(sx, swH - 0.62, 0);
+        sw.add(chain);
+      }
+      for (let sl = 0; sl < 4; sl++) {
+        const seatSlat = new THREE.Mesh(new THREE.BoxGeometry(1.14, 0.026, 0.075), this.mats.mahoganyWood);
+        seatSlat.position.set(0, 0.48, -0.14 + sl * 0.095);
+        const backSlat = new THREE.Mesh(new THREE.BoxGeometry(1.14, 0.068, 0.025), this.mats.mahoganyWood);
+        backSlat.position.set(0, 0.62 + sl * 0.1, -0.22 - sl * 0.02);
+        backSlat.rotation.x = -0.2;
+        sw.add(seatSlat, backSlat);
+      }
+      this.natureRoot.add(sw);
+    }
+
+    // 4) BRIGHT-YELLOW 50×60cm ROOM NOTICE BOARDS (`yellowDoorNotice`) along Dãy A / B / C corridors!
+    // Dãy A (xWall = 20.1, facing -X, bays = 14 from Z = -87..-33)
+    const dayABay = 54.0 / 14;
+    for (let i = 1; i < 14; i += 3) {
+      const bzc = -87.0 + (i + 0.5) * dayABay;
+      if (Math.abs(bzc - -48) < 3.0 || Math.abs(bzc - -74) < 3.0) continue;
+      for (const fy of [0.55, 4.35]) {
+        addStatic(new THREE.PlaneGeometry(0.5, 0.62), this.mats.yellowDoorNotice, 20.04, fy + 1.56, bzc - 1.62, 0, -Math.PI / 2);
+      }
+    }
+    // Dãy B (xWall = -15.1, facing +X, bays = 14 from Z = -88..-33)
+    const dayBBay = 55.0 / 14;
+    for (let i = 1; i < 14; i += 3) {
+      const bzc = -88.0 + (i + 0.5) * dayBBay;
+      for (const fy of [0.5, 4.3]) {
+        addStatic(new THREE.PlaneGeometry(0.5, 0.62), this.mats.yellowDoorNotice, -15.04, fy + 1.56, bzc - 1.62, 0, Math.PI / 2);
+      }
+    }
+    // Dãy C (dcWallX = -58.1, facing +X, bays = 20 from Z = -118..-32; skip Bays 0..1 LỚP 12A08!)
+    const dayCBay = 86.0 / 20;
+    for (let i = 4; i < 20; i += 3) {
+      const bzc = -118.0 + (i + 0.5) * dayCBay;
+      for (const fy of [0.48, 4.28]) {
+        addStatic(new THREE.PlaneGeometry(0.5, 0.62), this.mats.yellowDoorNotice, -58.04, fy + 1.56, bzc - 1.62, 0, Math.PI / 2);
+      }
+    }
+
+    // 5) WHITE CONICAL PA HORN SPEAKERS (`loa nén trắng`) mounted high on 2F exterior columns!
+    const hornPts = [
+      new THREE.Vector2(0.0, 0.0),
+      new THREE.Vector2(0.055, 0.0),
+      new THREE.Vector2(0.062, 0.1),
+      new THREE.Vector2(0.095, 0.18),
+      new THREE.Vector2(0.185, 0.34),
+      new THREE.Vector2(0.165, 0.34),
+      new THREE.Vector2(0.075, 0.16)
+    ];
+    const hornGeo = new THREE.LatheGeometry(hornPts, 12);
+    const horns: [number, number, number, number, number][] = [
+      // Stage Building 2F golden pilasters facing +Z into Main Assembly Courtyard
+      [-11.35, 7.35, -91.75, Math.PI / 2 + 0.25, 0.22],
+      [18.35, 7.35, -91.75, Math.PI / 2 + 0.25, -0.22],
+      // Dãy B front courtyard corner pillar facing into Front Plaza
+      [-12.75, 7.25, -33.15, Math.PI / 2 + 0.28, 0.45],
+      // Dãy A central stair-tower pillar facing across Assembly Courtyard
+      [17.85, 7.35, -48.0, Math.PI / 2 + 0.25, -1.25]
+    ];
+    for (const [hx, hy, hz, rx, ry] of horns) {
+      const hg = new THREE.Group();
+      hg.position.set(hx, hy, hz);
+      hg.rotation.y = ry;
+      const bell = new THREE.Mesh(hornGeo, this.mats.stageWhiteWall);
+      bell.rotation.x = rx;
+      const bracket = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.22, 0.14), this.mats.darkSteelRail);
+      bracket.position.set(0, -0.08, -0.06);
+      hg.add(bell, bracket);
+      this.natureRoot.add(hg);
     }
   }
 

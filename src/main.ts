@@ -13,7 +13,7 @@ import { CampusNatureAndLife } from './engine/CampusNatureAndLife';
 import { PlayerInput, StudentController, UniformStyle, ViewMode } from './engine/StudentController';
 import { CinematicTour } from './engine/CinematicTour';
 import { SchoolAudio } from './engine/SchoolAudio';
-import { CAMPUS_QUIZZES, CAMPUS_SPOTS, CampusSpot } from './data/campusData';
+import { CAMPUS_QUIZZES, CAMPUS_SPOTS, CampusSpot, SpotGroup } from './data/campusData';
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 
@@ -59,11 +59,16 @@ const answeredQuizzes = new Set<string>();
 let photoTaken = false;
 const photos: SavedPhoto[] = [];
 
+const validSpotIds = new Set(CAMPUS_SPOTS.map((s) => s.id));
 try {
   const raw = localStorage.getItem(SAVE_KEY);
   if (raw) {
     const d = JSON.parse(raw);
-    if (Array.isArray(d.spots)) d.spots.forEach((s: string) => discoveredSpots.add(s));
+    if (Array.isArray(d.spots)) {
+      d.spots.forEach((s: string) => {
+        if (validSpotIds.has(s)) discoveredSpots.add(s);
+      });
+    }
     if (Array.isArray(d.quizzes)) d.quizzes.forEach((q: string) => answeredQuizzes.add(q));
     if (d.photoTaken) photoTaken = true;
   }
@@ -417,37 +422,85 @@ function openSpotModal(sp: CampusSpot) {
   });
 }
 
-function openCampusMapModal() {
+let activeMapTab: 'all' | SpotGroup = 'all';
+
+function openCampusMapModal(initialTab: 'all' | SpotGroup = activeMapTab) {
+  activeMapTab = initialTab;
+  const indoorCount = CAMPUS_SPOTS.filter((s) => s.group === 'indoor').length;
+  const outdoorCount = CAMPUS_SPOTS.filter((s) => s.group === 'outdoor').length;
+
   openModal(
-    '🗺️ Tham Quan Nhanh 8 Góc Thực Tế THPT Số 1 Tư Nghĩa',
-    'Chọn điểm đến để dịch chuyển tức thì đến đúng kiến trúc thật của trường!',
+    `🗺️ Sơ Đồ Trường THPT Số 1 Tư Nghĩa (${CAMPUS_SPOTS.length} Điểm Thực Tế)`,
+    'Chọn phòng bên trong hoặc khu vực ngoài trời để dịch chuyển tức thì!',
     (el) => {
+      const tabs = document.createElement('div');
+      tabs.className = 'map-filter-tabs';
+      tabs.setAttribute('role', 'tablist');
+
       const grid = document.createElement('div');
       grid.className = 'grid-2';
-      for (const sp of CAMPUS_SPOTS) {
-        const done = discoveredSpots.has(sp.id);
-        const card = document.createElement('div');
-        card.className = 'card-box';
-        card.innerHTML = `
-          <div class="tag-row">
-            <h3>${done ? '✅' : '📍'} ${sp.shortLabel}</h3>
-            <span class="pill-tag ${done ? 'done' : ''}">${done ? 'Đã ghé' : sp.category}</span>
-          </div>
-          <p>${sp.description}</p>
-          <button class="btn-act amber">🚶 Đến vị trí này ngay</button>
-        `;
-        card.querySelector('button')!.addEventListener('click', () => {
-          closeModal();
-          if (student.viewMode === 'drone') {
-            student.setViewMode('third_person');
-          }
-          student.teleport(sp.x, sp.y, sp.z, sp.yaw, sp.pitch ?? 0.02);
-          syncHud();
-          showToast(`📍 ${sp.title}`, sp.memoryQuote);
+
+      const renderCards = (filter: 'all' | SpotGroup) => {
+        activeMapTab = filter;
+        tabs.querySelectorAll('button').forEach((b) => {
+          const isAct = b.getAttribute('data-tab') === filter;
+          b.classList.toggle('active', isAct);
+          b.setAttribute('aria-selected', String(isAct));
         });
-        grid.appendChild(card);
+        grid.innerHTML = '';
+        const list = filter === 'all' ? CAMPUS_SPOTS : CAMPUS_SPOTS.filter((s) => s.group === filter);
+        for (const sp of list) {
+          const done = discoveredSpots.has(sp.id);
+          const card = document.createElement('div');
+          card.className = 'card-box';
+          const badgeIcon = done ? '✅' : sp.group === 'indoor' ? '🚪' : '📍';
+          card.innerHTML = `
+            <div class="tag-row">
+              <h3>${badgeIcon} ${sp.shortLabel}</h3>
+              <span class="pill-tag ${done ? 'done' : sp.group === 'indoor' ? 'indoor' : ''}">${
+                done ? 'Đã ghé' : sp.group === 'indoor' ? 'Trong phòng' : sp.category
+              }</span>
+            </div>
+            <p>${sp.description}</p>
+            <button class="btn-act ${sp.group === 'indoor' ? '' : 'amber'}">${
+              sp.group === 'indoor' ? '🚪 Vào tham quan phòng' : '🚶 Đến vị trí này ngay'
+            }</button>
+          `;
+          card.querySelector('button')!.addEventListener('click', () => {
+            closeModal();
+            if (student.viewMode === 'drone') {
+              student.setViewMode('third_person');
+            }
+            if (sp.group === 'indoor' && student.onBike) {
+              student.setOnBike(false);
+            }
+            student.teleport(sp.x, sp.y, sp.z, sp.yaw, sp.pitch ?? 0.02);
+            syncHud();
+            showToast(`${sp.group === 'indoor' ? '🚪' : '📍'} ${sp.title}`, sp.memoryQuote);
+          });
+          grid.appendChild(card);
+        }
+      };
+
+      const tabDefs: Array<{ key: 'all' | SpotGroup; label: string }> = [
+        { key: 'all', label: `Tất cả (${CAMPUS_SPOTS.length})` },
+        { key: 'indoor', label: `🚪 Bên trong phòng (${indoorCount})` },
+        { key: 'outdoor', label: `🏫 Ngoài trời (${outdoorCount})` }
+      ];
+      for (const td of tabDefs) {
+        const b = document.createElement('button');
+        b.className = 'map-tab-btn';
+        b.type = 'button';
+        b.setAttribute('role', 'tab');
+        b.setAttribute('data-tab', td.key);
+        b.textContent = td.label;
+        b.addEventListener('click', () => renderCards(td.key));
+        tabs.appendChild(b);
       }
+
+      el.appendChild(tabs);
       el.appendChild(grid);
+      renderCards(activeMapTab);
     }
   );
 }
@@ -803,8 +856,8 @@ $('btn-mood').addEventListener('click', toggleMood);
 $('btn-drum').addEventListener('click', ringSchoolDrum);
 $('btn-view-cycle').addEventListener('click', cycleViewMode);
 $('btn-uniform').addEventListener('click', toggleUniform);
-$('btn-map').addEventListener('click', openCampusMapModal);
-$('q-spots').addEventListener('click', openCampusMapModal);
+$('btn-map').addEventListener('click', () => openCampusMapModal());
+$('q-spots').addEventListener('click', () => openCampusMapModal());
 $('btn-quiz').addEventListener('click', openQuizModal);
 $('q-quiz').addEventListener('click', openQuizModal);
 $('btn-album').addEventListener('click', openAlbumModal);
@@ -860,6 +913,11 @@ $('m-btn-checkin').addEventListener('click', () => {
 });
 $('m-btn-mute').addEventListener('click', toggleMute);
 $('m-btn-clean').addEventListener('click', () => setCleanMode(true));
+
+const qSpotsSpan = $('q-spots').querySelector('span:nth-child(2)');
+if (qSpotsSpan) {
+  qSpotsSpan.innerHTML = `Check-in ${CAMPUS_SPOTS.length} góc thật của trường (<strong id="q-count-spots">0/${CAMPUS_SPOTS.length}</strong>)`;
+}
 
 setQuestExpanded(false);
 setCleanHideJoy(false);
@@ -1031,23 +1089,39 @@ function animate(now: number) {
     const floorLabel =
       student.viewMode === 'drone'
         ? 'Flycam Toàn Cảnh 2026'
-        : px < -55 && pz < -30
-          ? 'Lớp 12A08 – K43 • Dãy C'
-          : py > 6.5
-            ? 'Tầng 3 • Dãy Lễ Đài 2026'
-            : py > 3.0
-              ? 'Tầng 2 • Dãy Lễ Đài 2026'
-              : py > 0.65 && pz < -84 && pz > -93
-                ? 'Lễ Đài • THPT Số 1 Tư Nghĩa'
-                : py > 0.35 && pz <= -92
-                  ? 'Tầng 1 • Dãy Bộ Môn 2026'
-                  : px > 66 && pz < -108
-                    ? 'Hồ Bơi 25m Mới'
-                    : pz < -105 && px > 0
-                      ? 'Sân Bóng Cỏ Nhân Tạo'
-                      : pz > 5
-                        ? 'Đường Nguyễn Huệ (QL1A)'
-                        : 'Khuôn viên THPT Số 1 Tư Nghĩa';
+        : px >= -66.5 && px <= -57.5 && pz >= -118.5 && pz <= -108.5 && py < 3.0
+          ? 'Lớp 12A08 – K43 • Dãy C (1F)'
+          : px >= -11.0 && px <= -1.5 && pz >= -103.2 && pz <= -94.2 && py < 3.2
+            ? 'Phòng Thí Nghiệm Hóa – Sinh (1F)'
+            : px >= -11.0 && px <= -1.5 && pz >= -103.2 && pz <= -94.2 && py >= 3.2 && py < 6.8
+              ? 'Phòng Tin Học VI TÍNH 1 (2F)'
+              : px >= 8.5 && px <= 18.2 && pz >= -103.2 && pz <= -94.2 && py >= 3.2 && py < 6.8
+                ? 'Thư Viện & Kho Sách (2F)'
+                : px >= 23.8 && px <= 35.2 && pz >= -25.2 && pz <= -10.8 && py >= 6.5
+                  ? 'Phòng Truyền Thống 50 Năm (3F)'
+                  : px >= -44.2 && px <= -25.8 && pz >= -138.2 && pz <= -113.8
+                    ? 'Bên Trong Hội Trường (Tây Nam)'
+                    : px >= 49.8 && px <= 76.2 && pz >= -80.2 && pz <= -53.8
+                      ? 'Bên Trong Nhà Tập Đa Năng'
+                      : px >= -28.5 && px <= -21.5 && pz >= -44.5 && pz <= -20.0
+                        ? 'Căn-tin Sân Trường (Mái Xanh)'
+                        : px < -55 && pz < -30
+                          ? 'Dãy C • Sân Nam'
+                          : py > 6.5
+                            ? 'Tầng 3 • Dãy Lễ Đài 2026'
+                            : py > 3.0
+                              ? 'Tầng 2 • Dãy Lễ Đài 2026'
+                              : py > 0.65 && pz < -84 && pz > -93
+                                ? 'Lễ Đài • THPT Số 1 Tư Nghĩa'
+                                : py > 0.35 && pz <= -92
+                                  ? 'Tầng 1 • Dãy Bộ Môn 2026'
+                                  : px > 66 && pz < -108
+                                    ? 'Hồ Bơi 25m Mới'
+                                    : pz < -105 && px > 0
+                                      ? 'Sân Bóng Cỏ Nhân Tạo'
+                                      : pz > 5
+                                        ? 'Đường Nguyễn Huệ (QL1A)'
+                                        : 'Khuôn viên THPT Số 1 Tư Nghĩa';
     $('hud-floor').textContent = floorLabel;
     $('drawer-floor').textContent = floorLabel;
     renderMinimap();

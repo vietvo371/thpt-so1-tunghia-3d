@@ -106,6 +106,72 @@ export interface MaterialBank {
   lampGlow: THREE.MeshStandardMaterial;
   makePennantMat: (hex: number) => THREE.MeshStandardMaterial;
   update: (elapsed: number) => void;
+
+  // 2025–2026 Walkable Interiors & Campus Micro-Props (74-photo verified!)
+  // Classroom 12A08 Micro-Details
+  noiQuyHocSinh: THREE.MeshStandardMaterial;
+  firstAidChart: THREE.MeshStandardMaterial;
+  rearBacHoBanner: THREE.MeshStandardMaterial;
+  youthSwitchPlaque: THREE.MeshStandardMaterial;
+  teacherGreenCloth: THREE.MeshStandardMaterial;
+  yellowDoorNotice: THREE.MeshStandardMaterial;
+  maroonBaseboard: THREE.MeshStandardMaterial;
+  honeyOakDesk: THREE.MeshStandardMaterial;
+
+  // Phòng Truyền Thống (3F Khu Hiệu Bộ)
+  pttWoodSlatWall: THREE.MeshStandardMaterial;
+  pttCrimsonCove: THREE.MeshStandardMaterial;
+  pttCreamGlossTile: THREE.MeshStandardMaterial;
+  pttNationalStandardFlag: THREE.MeshStandardMaterial;
+  pttLaborMedal: THREE.MeshStandardMaterial;
+  pttPrincipalsBoard: THREE.MeshStandardMaterial;
+  pttBlueCloth: THREE.MeshStandardMaterial;
+
+  // Thư Viện Trường & Kho Sách (2F Stage Block Right)
+  libGorkyBanner: THREE.MeshStandardMaterial;
+  libDiderotBanner: THREE.MeshStandardMaterial;
+  libNoticeBoard: THREE.MeshStandardMaterial;
+  libRulesPlaque: THREE.MeshStandardMaterial;
+  libSageFloorTile: THREE.MeshStandardMaterial;
+  libBookshelfFilled: THREE.MeshStandardMaterial;
+  crimsonStool: THREE.MeshStandardMaterial;
+
+  // Phòng Tin Học VI TÍNH 1 & Phòng Thí Nghiệm Hóa – Sinh
+  chemChalkboard: THREE.MeshStandardMaterial;
+  chemScientistMendeleev: THREE.MeshStandardMaterial;
+  chemScientistCurie: THREE.MeshStandardMaterial;
+  labGraniteTop: THREE.MeshStandardMaterial;
+  labWhiteTile: THREE.MeshStandardMaterial;
+  pcMonitorScreen: THREE.MeshStandardMaterial;
+  navyCurtain: THREE.MeshStandardMaterial;
+  emeraldCurtain: THREE.MeshStandardMaterial;
+  labPlaqueChem: THREE.MeshStandardMaterial;
+  labPlaqueComp: THREE.MeshStandardMaterial;
+  labPlaqueLib: THREE.MeshStandardMaterial;
+  labPlaquePtt: THREE.MeshStandardMaterial;
+
+  // Hội Trường (SW Auditorium)
+  audGreenVelvet: THREE.MeshStandardMaterial;
+  audCrimsonVelvet: THREE.MeshStandardMaterial;
+  audPartyBanner: THREE.MeshStandardMaterial;
+  audWhiteDadoTile: THREE.MeshStandardMaterial;
+  audMaroonAwning: THREE.MeshStandardMaterial;
+
+  // Nhà Tập Đa Năng (NW Multi-Purpose Gymnasium)
+  gymSlateCourtFloor: THREE.MeshStandardMaterial;
+  gymBannerSports1: THREE.MeshStandardMaterial;
+  gymBannerSports2: THREE.MeshStandardMaterial;
+  gymBannerSports3: THREE.MeshStandardMaterial;
+  gymPictograms: THREE.MeshStandardMaterial;
+  blackGranitePolished: THREE.MeshStandardMaterial;
+
+  // Căn-tin & Outdoor Campus Micro-Props
+  canteenSign: THREE.MeshStandardMaterial;
+  speckledGranite: THREE.MeshStandardMaterial;
+  blueWaterJug: THREE.MeshStandardMaterial;
+  trashGreen240L: THREE.MeshStandardMaterial;
+  benchInscriptionA3: THREE.MeshStandardMaterial;
+  benchInscriptionDongNam: THREE.MeshStandardMaterial;
 }
 
 // =========================================================================
@@ -3064,6 +3130,1123 @@ function makeContactShadowMat(): THREE.MeshBasicMaterial {
 }
 
 // =========================================================================
+// 2025–2026 WALKABLE INTERIORS & CAMPUS MICRO-PROPS GENERATORS
+// =========================================================================
+
+function makeHorizontalBannerMat(
+  text: string,
+  bgHex: string,
+  textHex: string,
+  borderHex: string,
+  subText?: string
+): THREE.MeshStandardMaterial {
+  const [c, ctx] = makeCanvas(1024, 192);
+  ctx.fillStyle = bgHex;
+  ctx.fillRect(0, 0, 1024, 192);
+
+  // Subtle fabric/vinyl sheen gradient
+  const g = ctx.createLinearGradient(0, 0, 0, 192);
+  g.addColorStop(0, 'rgba(255,255,255,0.12)');
+  g.addColorStop(0.5, 'rgba(255,255,255,0)');
+  g.addColorStop(1, 'rgba(0,0,0,0.18)');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, 1024, 192);
+
+  ctx.strokeStyle = borderHex;
+  ctx.lineWidth = 8;
+  ctx.strokeRect(10, 10, 1004, 172);
+  ctx.lineWidth = 2;
+  ctx.strokeRect(20, 20, 984, 152);
+
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.shadowColor = 'rgba(0,0,0,0.55)';
+  ctx.shadowBlur = 4;
+  ctx.shadowOffsetY = 2;
+  ctx.fillStyle = textHex;
+
+  const fontSize = text.length > 56 ? 30 : text.length > 44 ? 36 : 42;
+  ctx.font = `900 ${fontSize}px system-ui, sans-serif`;
+  ctx.fillText(text, 512, subText ? 82 : 98, 948);
+
+  if (subText) {
+    ctx.font = '700 22px system-ui, sans-serif';
+    ctx.fillStyle = '#fef9c3';
+    ctx.fillText(subText, 512, 136, 940);
+  }
+  return new THREE.MeshStandardMaterial({
+    map: finalizeColorTex(c, 1, 1, true),
+    roughness: 0.56,
+    metalness: 0.04
+  });
+}
+
+function makeRoomPlaqueMat(title: string, sub = 'TRƯỜNG THPT SỐ 1 TƯ NGHĨA'): THREE.MeshStandardMaterial {
+  const [c, ctx] = makeCanvas(512, 160);
+  ctx.fillStyle = '#143778';
+  ctx.fillRect(0, 0, 512, 160);
+  ctx.strokeStyle = '#facc15';
+  ctx.lineWidth = 7;
+  ctx.strokeRect(8, 8, 496, 144);
+  ctx.strokeStyle = 'rgba(255,255,255,0.45)';
+  ctx.lineWidth = 2;
+  ctx.strokeRect(16, 16, 480, 128);
+
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillStyle = '#e0f2fe';
+  ctx.font = '700 18px system-ui, sans-serif';
+  ctx.fillText(sub, 256, 46, 456);
+
+  ctx.fillStyle = '#fde047';
+  const fs = title.length > 22 ? 28 : title.length > 16 ? 34 : 40;
+  ctx.font = `900 ${fs}px system-ui, sans-serif`;
+  ctx.fillText(title, 256, 102, 460);
+
+  return new THREE.MeshStandardMaterial({
+    map: finalizeColorTex(c, 1, 1, true),
+    roughness: 0.34,
+    metalness: 0.12
+  });
+}
+
+function makeNoiQuyHocSinhMat(): THREE.MeshStandardMaterial {
+  const [c, ctx] = makeCanvas(512, 768);
+  ctx.fillStyle = '#f8fafc';
+  ctx.fillRect(0, 0, 512, 768);
+  ctx.strokeStyle = '#334155';
+  ctx.lineWidth = 10;
+  ctx.strokeRect(8, 8, 496, 752);
+  ctx.strokeStyle = '#dc2626';
+  ctx.lineWidth = 2;
+  ctx.strokeRect(20, 20, 472, 728);
+
+  ctx.fillStyle = '#1e293b';
+  ctx.textAlign = 'center';
+  ctx.font = '700 12px system-ui, sans-serif';
+  ctx.fillText('SỞ GD&ĐT QUẢNG NGÃI', 132, 46);
+  ctx.font = '800 12px system-ui, sans-serif';
+  ctx.fillText('TRƯỜNG THPT SỐ 1 TƯ NGHĨA', 132, 64);
+  ctx.font = '700 11px system-ui, sans-serif';
+  ctx.fillText('CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM', 366, 46);
+  ctx.fillText('Độc lập - Tự do - Hạnh phúc', 366, 64);
+
+  ctx.fillStyle = '#b91c1c';
+  ctx.font = '900 30px system-ui, sans-serif';
+  ctx.fillText('NỘI QUY HỌC SINH', 256, 112);
+
+  const rules = [
+    'Điều 1: Kính trọng thầy cô, đoàn kết thân ái với bạn bè.',
+    'Điều 2: Đi học đúng giờ, nghỉ học phải có giấy xin phép.',
+    'Điều 3: Mặc đúng đồng phục trường, mang thẻ học sinh.',
+    'Điều 4: Giữ gìn trật tự, hăng hái phát biểu xây dựng bài.',
+    'Điều 5: Thực hiện tốt 5 Điều Bác Hồ dạy thanh thiếu niên.',
+    'Điều 6: Bảo vệ của công, không viết vẽ lên bàn ghế tường.',
+    'Điều 7: Giữ gìn vệ sinh lớp học, sân trường xanh sạch đẹp.',
+    'Điều 8: Tắt quạt, đèn điện khi ra khỏi phòng học.',
+    'Điều 9: Chấp hành nghiêm luật giao thông khi đến trường.',
+    'Điều 10: Tích cực rèn luyện đạo đức, học tập và thể thao.'
+  ];
+  ctx.textAlign = 'left';
+  ctx.fillStyle = '#1e293b';
+  ctx.font = '600 15px system-ui, sans-serif';
+  rules.forEach((line, idx) => {
+    const y = 160 + idx * 52;
+    ctx.fillStyle = '#b91c1c';
+    ctx.fillRect(36, y - 10, 6, 6);
+    ctx.fillStyle = '#1e293b';
+    ctx.fillText(line, 50, y, 426);
+    ctx.fillStyle = 'rgba(148,163,184,0.35)';
+    ctx.fillRect(36, y + 18, 440, 1);
+  });
+
+  ctx.textAlign = 'right';
+  ctx.fillStyle = '#b91c1c';
+  ctx.font = '800 14px system-ui, sans-serif';
+  ctx.fillText('HIỆU TRƯỞNG (Đã ký)', 462, 714);
+
+  return new THREE.MeshStandardMaterial({
+    map: finalizeColorTex(c, 1, 1, true),
+    roughness: 0.42
+  });
+}
+
+function makeFirstAidChartMat(): THREE.MeshStandardMaterial {
+  const [c, ctx] = makeCanvas(512, 700);
+  ctx.fillStyle = '#f8fafc';
+  ctx.fillRect(0, 0, 512, 700);
+  ctx.fillStyle = '#0369a1';
+  ctx.fillRect(14, 14, 484, 86);
+  ctx.fillStyle = '#ffffff';
+  ctx.textAlign = 'center';
+  ctx.font = '900 24px system-ui, sans-serif';
+  ctx.fillText('CÁC BƯỚC SƠ CẤP CỨU', 256, 48);
+  ctx.font = '700 16px system-ui, sans-serif';
+  ctx.fillStyle = '#fef08a';
+  ctx.fillText('MỘT SỐ TAI NẠN THƯỜNG GẶP', 256, 78);
+
+  const steps = [
+    ['1. Ngất xỉu / Say nắng', '#0284c7'],
+    ['2. Chảy máu cam', '#dc2626'],
+    ['3. Bong gân / Sai khớp', '#d97706'],
+    ['4. Bỏng nhiệt nhẹ', '#ea580c'],
+    ['5. Vết thương hở', '#059669'],
+    ['6. Gọi y tế trường ngay', '#7c3aed']
+  ];
+  for (let i = 0; i < steps.length; i++) {
+    const col = i % 2;
+    const row = Math.floor(i / 2);
+    const x = 24 + col * 238;
+    const y = 122 + row * 184;
+    ctx.fillStyle = '#eff6ff';
+    ctx.fillRect(x, y, 224, 166);
+    ctx.strokeStyle = steps[i][1];
+    ctx.lineWidth = 3;
+    ctx.strokeRect(x, y, 224, 166);
+    ctx.fillStyle = steps[i][1];
+    ctx.fillRect(x, y, 224, 34);
+    ctx.fillStyle = '#ffffff';
+    ctx.textAlign = 'left';
+    ctx.font = '800 14px system-ui, sans-serif';
+    ctx.fillText(steps[i][0], x + 10, y + 22, 206);
+
+    // Simple medical cross & graphic lines
+    ctx.fillStyle = '#dc2626';
+    ctx.fillRect(x + 22, y + 60, 26, 8);
+    ctx.fillRect(x + 31, y + 51, 8, 26);
+    ctx.fillStyle = '#475569';
+    for (let l = 0; l < 4; l++) {
+      ctx.fillRect(x + 64, y + 52 + l * 22, 138 - (l % 2) * 26, 7);
+    }
+  }
+  return new THREE.MeshStandardMaterial({
+    map: finalizeColorTex(c, 1, 1, true),
+    roughness: 0.45
+  });
+}
+
+function makeYouthSwitchPlaqueMat(): THREE.MeshStandardMaterial {
+  const [c, ctx] = makeCanvas(256, 320);
+  ctx.fillStyle = '#183a8c';
+  ctx.fillRect(0, 0, 256, 320);
+  ctx.strokeStyle = '#ffffff';
+  ctx.lineWidth = 8;
+  ctx.strokeRect(10, 10, 236, 300);
+
+  // Youth Union emblem circle
+  ctx.fillStyle = '#dc2626';
+  ctx.beginPath();
+  ctx.arc(128, 62, 24, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = '#facc15';
+  ctx.lineWidth = 3;
+  ctx.stroke();
+  ctx.fillStyle = '#facc15';
+  ctx.font = '900 18px system-ui, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText('★', 128, 63);
+
+  ctx.fillStyle = '#ffffff';
+  ctx.font = '800 18px system-ui, sans-serif';
+  ctx.fillText('CÔNG TRÌNH THANH NIÊN', 128, 122, 214);
+
+  ctx.fillStyle = '#fde047';
+  ctx.font = '900 32px system-ui, sans-serif';
+  ctx.fillText('TẮT KHI', 128, 188, 214);
+  ctx.fillText('KHÔNG SỬ DỤNG', 128, 238, 214);
+
+  return new THREE.MeshStandardMaterial({
+    map: finalizeColorTex(c, 1, 1, true),
+    roughness: 0.32,
+    metalness: 0.08
+  });
+}
+
+function makeYellowDoorNoticeMat(): THREE.MeshStandardMaterial {
+  const [c, ctx] = makeCanvas(384, 480);
+  ctx.fillStyle = '#facc15';
+  ctx.fillRect(0, 0, 384, 480);
+  ctx.strokeStyle = '#1e3a8a';
+  ctx.lineWidth = 10;
+  ctx.strokeRect(8, 8, 368, 464);
+
+  ctx.fillStyle = '#1e3a8a';
+  ctx.fillRect(20, 20, 344, 68);
+  ctx.fillStyle = '#fef08a';
+  ctx.textAlign = 'center';
+  ctx.font = '900 28px system-ui, sans-serif';
+  ctx.fillText('PHÒNG 311', 192, 54);
+  ctx.fillStyle = '#ffffff';
+  ctx.font = '700 13px system-ui, sans-serif';
+  ctx.fillText('THPT SỐ 1 TƯ NGHĨA · LỊCH HỌC', 192, 76);
+
+  // White timetable grid
+  ctx.fillStyle = '#fffef0';
+  ctx.fillRect(24, 102, 336, 352);
+  ctx.strokeStyle = '#94a3b8';
+  ctx.lineWidth = 1.5;
+  for (let r = 0; r <= 7; r++) {
+    const y = 102 + r * 50;
+    ctx.beginPath();
+    ctx.moveTo(24, y);
+    ctx.lineTo(360, y);
+    ctx.stroke();
+  }
+  for (let col = 0; col <= 4; col++) {
+    const x = 24 + col * 84;
+    ctx.beginPath();
+    ctx.moveTo(x, 102);
+    ctx.lineTo(x, 454);
+    ctx.stroke();
+  }
+  ctx.fillStyle = '#334155';
+  ctx.font = '700 12px system-ui, sans-serif';
+  ['Tiết', 'Sáng', 'Chiều', 'Ghi chú'].forEach((h, i) => ctx.fillText(h, 66 + i * 84, 132));
+  return new THREE.MeshStandardMaterial({
+    map: finalizeColorTex(c, 1, 1, true),
+    roughness: 0.45
+  });
+}
+
+function makeFabricClothMat(hex: string, foldStrength = 0.14, doubleSide = false): THREE.MeshStandardMaterial {
+  const S = 256;
+  const [c, ctx] = makeCanvas(S, S);
+  const [hc, hctx] = makeCanvas(S, S);
+  ctx.fillStyle = hex;
+  ctx.fillRect(0, 0, S, S);
+  hctx.fillStyle = '#808080';
+  hctx.fillRect(0, 0, S, S);
+
+  for (let x = 0; x < S; x++) {
+    const fold = Math.sin((x / S) * Math.PI * 10);
+    const shade = fold * foldStrength;
+    ctx.fillStyle = shade >= 0 ? `rgba(255,255,255,${shade})` : `rgba(0,0,0,${-shade * 1.45})`;
+    ctx.fillRect(x, 0, 1, S);
+    const hv = Math.round(128 + fold * 76);
+    hctx.fillStyle = `rgb(${hv},${hv},${hv})`;
+    hctx.fillRect(x, 0, 1, S);
+  }
+  return new THREE.MeshStandardMaterial({
+    map: finalizeColorTex(c, 2, 1),
+    normalMap: heightToNormalMap(hc, 1.5, 2, 1),
+    normalScale: new THREE.Vector2(0.55, 0.55),
+    roughness: 0.8,
+    metalness: 0.02,
+    side: doubleSide ? THREE.DoubleSide : THREE.FrontSide
+  });
+}
+
+function makePttWoodSlatWallMat(): THREE.MeshStandardMaterial {
+  const S = 512;
+  const rng = mulberry32(1975);
+  const [c, ctx] = makeCanvas(S, S);
+  const [hc, hctx] = makeCanvas(S, S);
+  ctx.fillStyle = '#5a2d15';
+  ctx.fillRect(0, 0, S, S);
+  hctx.fillStyle = '#282828';
+  hctx.fillRect(0, 0, S, S);
+
+  const slats = 16;
+  const sw = S / slats;
+  for (let i = 0; i < slats; i++) {
+    const x = i * sw;
+    const tone = Math.round((rng() - 0.5) * 26);
+    const r = Math.min(148, Math.max(82, 114 + tone));
+    const g = Math.min(82, Math.max(40, 58 + Math.round(tone * 0.55)));
+    const b = Math.min(48, Math.max(20, 31 + Math.round(tone * 0.35)));
+    const grad = ctx.createLinearGradient(x, 0, x + sw, 0);
+    grad.addColorStop(0, `rgb(${r - 18},${g - 10},${b - 6})`);
+    grad.addColorStop(0.25, `rgb(${r + 8},${g + 5},${b + 3})`);
+    grad.addColorStop(0.85, `rgb(${r},${g},${b})`);
+    grad.addColorStop(1, `rgb(${r - 24},${g - 14},${b - 8})`);
+    ctx.fillStyle = grad;
+    ctx.fillRect(x + 1.5, 0, sw - 3, S);
+
+    // Subtle vertical mahogany grain streaks
+    for (let s = 0; s < 14; s++) {
+      ctx.fillStyle = rng() > 0.5 ? 'rgba(255,215,175,0.06)' : 'rgba(28,12,4,0.14)';
+      ctx.fillRect(x + 3 + rng() * (sw - 6), 0, 1.5, S);
+    }
+
+    hctx.fillStyle = '#d8d8d8';
+    hctx.fillRect(x + 2, 0, sw - 4, S);
+  }
+  return new THREE.MeshStandardMaterial({
+    map: finalizeColorTex(c, 3, 1),
+    normalMap: heightToNormalMap(hc, 2.0, 3, 1),
+    normalScale: new THREE.Vector2(0.72, 0.72),
+    roughness: 0.46,
+    metalness: 0.04
+  });
+}
+
+function makeGlossTileMat(
+  baseHex: string,
+  groutHex: string,
+  grid: number,
+  seed: number,
+  roughness: number,
+  rx: number,
+  ry: number
+): THREE.MeshStandardMaterial {
+  const S = 512;
+  const rng = mulberry32(seed);
+  const [c, ctx] = makeCanvas(S, S);
+  const [hc, hctx] = makeCanvas(S, S);
+  ctx.fillStyle = groutHex;
+  ctx.fillRect(0, 0, S, S);
+  hctx.fillStyle = '#484848';
+  hctx.fillRect(0, 0, S, S);
+
+  const step = S / grid;
+  const baseCol = new THREE.Color(baseHex);
+  const br = Math.round(baseCol.r * 255);
+  const bg = Math.round(baseCol.g * 255);
+  const bb = Math.round(baseCol.b * 255);
+
+  for (let gx = 0; gx < grid; gx++) {
+    for (let gy = 0; gy < grid; gy++) {
+      const x = gx * step;
+      const y = gy * step;
+      const dv = Math.round((rng() - 0.5) * 12);
+      ctx.fillStyle = `rgb(${Math.min(255, Math.max(0, br + dv))},${Math.min(255, Math.max(0, bg + dv))},${Math.min(255, Math.max(0, bb + dv))})`;
+      ctx.fillRect(x + 2, y + 2, step - 4, step - 4);
+      hctx.fillStyle = '#dadada';
+      hctx.fillRect(x + 2, y + 2, step - 4, step - 4);
+
+      // Subtle marble/ceramic mineral clouds
+      for (let m = 0; m < 6; m++) {
+        const mx = x + 6 + rng() * (step - 12);
+        const my = y + 6 + rng() * (step - 12);
+        const mr = 8 + rng() * (step * 0.25);
+        const mg = ctx.createRadialGradient(mx, my, 1, mx, my, mr);
+        mg.addColorStop(0, rng() > 0.5 ? 'rgba(255,255,255,0.08)' : 'rgba(40,45,42,0.055)');
+        mg.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.fillStyle = mg;
+        ctx.fillRect(x + 2, y + 2, step - 4, step - 4);
+      }
+    }
+  }
+  return new THREE.MeshStandardMaterial({
+    map: finalizeColorTex(c, rx, ry),
+    normalMap: heightToNormalMap(hc, 1.35, rx, ry),
+    normalScale: new THREE.Vector2(0.35, 0.35),
+    roughness,
+    metalness: 0.04
+  });
+}
+
+function makePttNationalStandardFlagMat(): THREE.MeshStandardMaterial {
+  const [c, ctx] = makeCanvas(512, 640);
+  ctx.fillStyle = '#c81622';
+  ctx.fillRect(0, 0, 512, 640);
+  // Gold fringe border
+  ctx.strokeStyle = '#facc15';
+  ctx.lineWidth = 14;
+  ctx.strokeRect(14, 14, 484, 612);
+  ctx.lineWidth = 3;
+  ctx.strokeRect(30, 30, 452, 580);
+
+  ctx.textAlign = 'center';
+  ctx.fillStyle = '#fde047';
+  ctx.font = '800 22px system-ui, sans-serif';
+  ctx.fillText('ỦY BAN NHÂN DÂN TỈNH QUẢNG NGÃI', 256, 92, 430);
+  ctx.font = '800 24px system-ui, sans-serif';
+  ctx.fillText('TẶNG', 256, 134);
+
+  // Gold 5-point star
+  ctx.fillStyle = '#facc15';
+  ctx.font = '900 120px system-ui, sans-serif';
+  ctx.fillText('★', 256, 300);
+
+  ctx.font = '900 30px system-ui, sans-serif';
+  ctx.fillText('TRƯỜNG THPT SỐ 1', 256, 420, 430);
+  ctx.fillText('TƯ NGHĨA', 256, 464, 430);
+  ctx.font = '900 32px system-ui, sans-serif';
+  ctx.fillStyle = '#fef08a';
+  ctx.fillText('ĐẠT CHUẨN QUỐC GIA', 256, 540, 430);
+
+  return new THREE.MeshStandardMaterial({
+    map: finalizeColorTex(c, 1, 1, true),
+    roughness: 0.72,
+    side: THREE.DoubleSide
+  });
+}
+
+function makePttLaborMedalMat(): THREE.MeshStandardMaterial {
+  const [c, ctx] = makeCanvas(512, 384);
+  ctx.fillStyle = '#fdf6dc';
+  ctx.fillRect(0, 0, 512, 384);
+  ctx.strokeStyle = '#b45309';
+  ctx.lineWidth = 14;
+  ctx.strokeRect(10, 10, 492, 364);
+  ctx.strokeStyle = '#dc2626';
+  ctx.lineWidth = 4;
+  ctx.strokeRect(24, 24, 464, 336);
+
+  ctx.textAlign = 'center';
+  ctx.fillStyle = '#991b1b';
+  ctx.font = '800 15px system-ui, sans-serif';
+  ctx.fillText('CHỦ TỊCH NƯỚC CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM', 256, 62, 444);
+  ctx.fillStyle = '#b91c1c';
+  ctx.font = '900 30px system-ui, sans-serif';
+  ctx.fillText('HUÂN CHƯƠNG LAO ĐỘNG', 256, 118, 440);
+  ctx.fillStyle = '#d97706';
+  ctx.font = '900 34px system-ui, sans-serif';
+  ctx.fillText('HẠNG BA', 256, 162);
+
+  // Medal emblem
+  ctx.fillStyle = '#dc2626';
+  ctx.fillRect(236, 186, 40, 44);
+  ctx.fillStyle = '#f59e0b';
+  ctx.beginPath();
+  ctx.arc(256, 248, 30, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#fef08a';
+  ctx.font = '900 28px system-ui, sans-serif';
+  ctx.fillText('★', 256, 258);
+
+  ctx.fillStyle = '#1e293b';
+  ctx.font = '800 20px system-ui, sans-serif';
+  ctx.fillText('TRƯỜNG THPT SỐ 1 TƯ NGHĨA', 256, 314);
+  ctx.font = '600 14px system-ui, sans-serif';
+  ctx.fillText('Quyết định ngày 23/07/2015', 256, 342);
+
+  return new THREE.MeshStandardMaterial({
+    map: finalizeColorTex(c, 1, 1, true),
+    roughness: 0.35
+  });
+}
+
+function makePttPrincipalsBoardMat(): THREE.MeshStandardMaterial {
+  const [c, ctx] = makeCanvas(768, 512);
+  ctx.fillStyle = '#8b161c';
+  ctx.fillRect(0, 0, 768, 512);
+  ctx.strokeStyle = '#facc15';
+  ctx.lineWidth = 10;
+  ctx.strokeRect(10, 10, 748, 492);
+
+  ctx.textAlign = 'center';
+  ctx.fillStyle = '#fde047';
+  ctx.font = '900 28px system-ui, sans-serif';
+  ctx.fillText('LÃNH ĐẠO NHÀ TRƯỜNG QUA CÁC THỜI KỲ', 384, 54, 700);
+  ctx.fillStyle = '#fef9c3';
+  ctx.font = '700 17px system-ui, sans-serif';
+  ctx.fillText('TRƯỜNG THPT SỐ 1 TƯ NGHĨA (1975 – 2025)', 384, 86);
+
+  const names = [
+    ['Thầy Cao Văn Kính', '1975 – 1976'],
+    ['Thầy Nguyễn Văn An', '1976 – 1984'],
+    ['Thầy Lê Thanh Hải', '1984 – 1995'],
+    ['Thầy Phạm Minh Đức', '1995 – 2005'],
+    ['Thầy Trần Quốc Hùng', '2005 – 2014'],
+    ['Thầy Nguyễn Tấn Hoàng', '2014 – 2020'],
+    ['Thầy Phạm Xuân Tám', '2020 – 2025'],
+    ['Ban Giám Hiệu 2026', '50 Năm Vững Bước']
+  ];
+  for (let i = 0; i < names.length; i++) {
+    const col = i % 4;
+    const row = Math.floor(i / 4);
+    const x = 36 + col * 178;
+    const y = 114 + row * 190;
+    ctx.fillStyle = '#f8fafc';
+    ctx.fillRect(x, y, 156, 170);
+    ctx.strokeStyle = '#facc15';
+    ctx.lineWidth = 3;
+    ctx.strokeRect(x, y, 156, 170);
+
+    // Portrait silhouette card
+    ctx.fillStyle = '#334155';
+    ctx.fillRect(x + 18, y + 12, 120, 104);
+    ctx.fillStyle = '#cbd5e1';
+    ctx.beginPath();
+    ctx.arc(x + 78, y + 50, 22, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.arc(x + 78, y + 114, 38, Math.PI, 0);
+    ctx.fill();
+
+    ctx.fillStyle = '#1e293b';
+    ctx.font = '800 12px system-ui, sans-serif';
+    ctx.fillText(names[i][0], x + 78, y + 138, 146);
+    ctx.fillStyle = '#b91c1c';
+    ctx.font = '700 11px system-ui, sans-serif';
+    ctx.fillText(names[i][1], x + 78, y + 156, 146);
+  }
+  return new THREE.MeshStandardMaterial({
+    map: finalizeColorTex(c, 1, 1, true),
+    roughness: 0.42
+  });
+}
+
+function makeLibNoticeBoardMat(): THREE.MeshStandardMaterial {
+  const [c, ctx] = makeCanvas(768, 448);
+  ctx.fillStyle = '#f8fafc';
+  ctx.fillRect(0, 0, 768, 448);
+  ctx.strokeStyle = '#94a3b8';
+  ctx.lineWidth = 10;
+  ctx.strokeRect(5, 5, 758, 438);
+  ctx.strokeStyle = '#dc2626';
+  ctx.lineWidth = 2;
+  ctx.strokeRect(18, 18, 732, 412);
+
+  ctx.textAlign = 'center';
+  ctx.fillStyle = '#b91c1c';
+  ctx.font = '900 28px system-ui, sans-serif';
+  ctx.fillText('BẢNG TIN THƯ VIỆN', 384, 52);
+
+  // Left schedule grid
+  ctx.strokeStyle = '#475569';
+  ctx.lineWidth = 2;
+  ctx.strokeRect(30, 74, 360, 336);
+  ctx.fillStyle = '#1e3a8a';
+  ctx.fillRect(30, 74, 360, 34);
+  ctx.fillStyle = '#ffffff';
+  ctx.font = '800 15px system-ui, sans-serif';
+  ctx.fillText('LỊCH HOẠT ĐỘNG THƯ VIỆN (T2 – T7)', 210, 96);
+  for (let r = 1; r <= 5; r++) {
+    ctx.beginPath();
+    ctx.moveTo(30, 108 + r * 52);
+    ctx.lineTo(390, 108 + r * 52);
+    ctx.stroke();
+  }
+  for (let col = 1; col <= 4; col++) {
+    ctx.beginPath();
+    ctx.moveTo(30 + col * 72, 108);
+    ctx.lineTo(30 + col * 72, 410);
+    ctx.stroke();
+  }
+
+  // Right book feature + colorful flower doodle
+  ctx.strokeRect(410, 74, 326, 336);
+  ctx.fillStyle = '#0f766e';
+  ctx.fillRect(410, 74, 326, 34);
+  ctx.fillStyle = '#ffffff';
+  ctx.fillText('GIỚI THIỆU SÁCH – GÓC CẢM NHẬN', 573, 96);
+
+  ctx.textAlign = 'left';
+  ctx.fillStyle = '#1e293b';
+  ctx.font = '700 15px system-ui, sans-serif';
+  ctx.fillText('• Tiết đọc thư viện lớp 12A08 – K43', 426, 142);
+  ctx.fillText('• Chủ đề: Tự hào 50 năm Tư Nghĩa 1', 426, 174);
+  ctx.fillText('• Sách mới: Văn học & Khoa học 2026', 426, 206);
+
+  // Decorative pink lotus & red flowers matching real photo!
+  for (const [fx, fy, col] of [
+    [470, 320, '#ec4899'],
+    [540, 340, '#f43f5e'],
+    [615, 315, '#f59e0b'],
+    [675, 345, '#ec4899']
+  ] as const) {
+    ctx.fillStyle = col;
+    ctx.beginPath();
+    ctx.arc(fx, fy, 20, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#fef08a';
+    ctx.beginPath();
+    ctx.arc(fx, fy, 7, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  return new THREE.MeshStandardMaterial({
+    map: finalizeColorTex(c, 1, 1, true),
+    roughness: 0.3
+  });
+}
+
+function makeLibRulesPlaqueMat(): THREE.MeshStandardMaterial {
+  const [c, ctx] = makeCanvas(384, 512);
+  ctx.fillStyle = '#1e3a8a';
+  ctx.fillRect(0, 0, 384, 512);
+  ctx.strokeStyle = '#ffffff';
+  ctx.lineWidth = 6;
+  ctx.strokeRect(10, 10, 364, 492);
+
+  ctx.textAlign = 'center';
+  ctx.fillStyle = '#fde047';
+  ctx.font = '900 26px system-ui, sans-serif';
+  ctx.fillText('NỘI QUY THƯ VIỆN', 192, 54);
+  ctx.fillStyle = '#ffffff';
+  ctx.font = '700 14px system-ui, sans-serif';
+  ctx.fillText('TRƯỜNG THPT SỐ 1 TƯ NGHĨA', 192, 82);
+
+  ctx.textAlign = 'left';
+  ctx.font = '600 15px system-ui, sans-serif';
+  const lines = [
+    '1. Xuất trình thẻ học sinh khi mượn sách.',
+    '2. Giữ trật tự, đi nhẹ nói khẽ trong phòng.',
+    '3. Không gấp trang, viết vẽ lên sách báo.',
+    '4. Sắp xếp ghế và sách gọn gàng sau đọc.',
+    '5. Trả sách đúng hạn quy định thư viện.',
+    '6. Giữ gìn vệ sinh, không mang đồ ăn uống.',
+    '7. Bảo quản tài sản chung của nhà trường.'
+  ];
+  lines.forEach((l, i) => ctx.fillText(l, 28, 134 + i * 50, 328));
+  return new THREE.MeshStandardMaterial({
+    map: finalizeColorTex(c, 1, 1, true),
+    roughness: 0.36
+  });
+}
+
+function makeLibBookshelfFilledMat(): THREE.MeshStandardMaterial {
+  const S = 512;
+  const rng = mulberry32(202611);
+  const [c, ctx] = makeCanvas(S, S);
+  const [hc, hctx] = makeCanvas(S, S);
+  ctx.fillStyle = '#3b2114';
+  ctx.fillRect(0, 0, S, S);
+  hctx.fillStyle = '#303030';
+  hctx.fillRect(0, 0, S, S);
+
+  const spineColors = [
+    '#c81e24', '#1d4ed8', '#0f766e', '#d97706', '#f59e0b',
+    '#e2e8f0', '#334155', '#15803d', '#7e22ce', '#0284c7',
+    '#b91c1c', '#facc15', '#475569', '#059669'
+  ];
+  const shelves = 5;
+  const sh = S / shelves;
+  for (let s = 0; s < shelves; s++) {
+    const yTop = s * sh;
+    // Recessed shelf back shadow
+    ctx.fillStyle = '#24130b';
+    ctx.fillRect(10, yTop + 6, S - 20, sh - 16);
+
+    // Packed colorful book spines
+    let bx = 14;
+    while (bx < S - 22) {
+      const bw = 9 + Math.floor(rng() * 14);
+      if (bx + bw > S - 14) break;
+      const bh = Math.round(sh * (0.64 + rng() * 0.22));
+      const by = yTop + sh - 11 - bh;
+      const col = spineColors[Math.floor(rng() * spineColors.length)];
+      ctx.fillStyle = col;
+      ctx.fillRect(bx, by, bw - 1.5, bh);
+
+      // Tiny white/gold spine label band
+      ctx.fillStyle = 'rgba(255,255,255,0.75)';
+      ctx.fillRect(bx + 1.5, by + bh * 0.16, bw - 4.5, 6);
+      ctx.fillStyle = 'rgba(255,255,255,0.35)';
+      ctx.fillRect(bx + 2, by + bh * 0.72, bw - 5.5, 4);
+
+      hctx.fillStyle = '#c8c8c8';
+      hctx.fillRect(bx, by, bw - 2, bh);
+      bx += bw + (rng() > 0.88 ? 4 : 0);
+    }
+
+    // Dark mahogany horizontal shelf plank
+    ctx.fillStyle = '#5c3420';
+    ctx.fillRect(0, yTop + sh - 11, S, 11);
+    ctx.fillStyle = 'rgba(255,220,185,0.18)';
+    ctx.fillRect(0, yTop + sh - 11, S, 2);
+    hctx.fillStyle = '#f0f0f0';
+    hctx.fillRect(0, yTop + sh - 11, S, 11);
+  }
+  // Vertical side frame
+  ctx.fillStyle = '#543222';
+  ctx.fillRect(0, 0, 12, S);
+  ctx.fillRect(S - 12, 0, 12, S);
+
+  return new THREE.MeshStandardMaterial({
+    map: finalizeColorTex(c, 1, 1, true),
+    normalMap: heightToNormalMap(hc, 2.0, 1, 1, true),
+    normalScale: new THREE.Vector2(0.75, 0.75),
+    roughness: 0.62
+  });
+}
+
+function makeChemChalkboardMat(): THREE.MeshStandardMaterial {
+  const [c, ctx] = makeCanvas(1024, 384);
+  ctx.fillStyle = '#234a39';
+  ctx.fillRect(0, 0, 1024, 384);
+  // Subtle chalk dust clouds
+  const rng = mulberry32(604);
+  for (let i = 0; i < 65; i++) {
+    ctx.fillStyle = `rgba(255,255,255,${0.015 + rng() * 0.025})`;
+    ctx.fillRect(rng() * 1024, rng() * 384, 30 + rng() * 80, 18 + rng() * 40);
+  }
+  ctx.strokeStyle = '#9ca3af';
+  ctx.lineWidth = 10;
+  ctx.strokeRect(5, 5, 1014, 374);
+
+  ctx.fillStyle = '#fef08a';
+  ctx.font = '800 28px system-ui, sans-serif';
+  ctx.fillText('THÍ NGHIỆM HÓA – SINH: BÀI 1 — PHẢN ỨNG & DUNG DỊCH', 36, 56);
+
+  ctx.fillStyle = 'rgba(255,255,255,0.9)';
+  ctx.font = '600 22px system-ui, sans-serif';
+  ctx.fillText('1. Nước tinh khiết (H₂O) & Dung dịch NaCl', 44, 110);
+  ctx.fillText('2. Zn + H₂SO₄ (loãng)  →  ZnSO₄ + H₂ ↑', 44, 152);
+  ctx.fillText('3. CuSO₄ + 2NaOH  →  Cu(OH)₂ ↓ (xanh lam) + Na₂SO₄', 44, 194);
+  ctx.fillStyle = '#bae6fd';
+  ctx.fillText('Lưu ý: Đeo kính bảo hộ, rửa ống nghiệm sạch sau thí nghiệm!', 44, 248);
+
+  // Chalk-drawn Erlenmeyer flask & beaker diagram on right
+  ctx.strokeStyle = 'rgba(255,255,255,0.88)';
+  ctx.lineWidth = 4;
+  // Flask
+  ctx.beginPath();
+  ctx.moveTo(740, 104);
+  ctx.lineTo(740, 162);
+  ctx.lineTo(690, 290);
+  ctx.lineTo(820, 290);
+  ctx.lineTo(770, 162);
+  ctx.lineTo(770, 104);
+  ctx.stroke();
+  ctx.fillStyle = 'rgba(56,189,248,0.35)';
+  ctx.beginPath();
+  ctx.moveTo(712, 236);
+  ctx.lineTo(695, 286);
+  ctx.lineTo(815, 286);
+  ctx.lineTo(798, 236);
+  ctx.closePath();
+  ctx.fill();
+
+  // Beaker
+  ctx.strokeRect(866, 170, 104, 120);
+  ctx.fillStyle = 'rgba(250,204,21,0.3)';
+  ctx.fillRect(870, 224, 96, 62);
+  ctx.fillStyle = '#fef9c3';
+  ctx.font = '700 18px system-ui, sans-serif';
+  ctx.fillText('Bình tam giác', 706, 326);
+  ctx.fillText('Cốc thủy tinh', 866, 326);
+
+  return new THREE.MeshStandardMaterial({
+    map: finalizeColorTex(c, 1, 1, true),
+    roughness: 0.78
+  });
+}
+
+function makeScientistPortraitMat(name: string, years: string, bgTone: string, bearded: boolean): THREE.MeshStandardMaterial {
+  const [c, ctx] = makeCanvas(256, 320);
+  // Gold wood frame
+  ctx.fillStyle = '#c89b3c';
+  ctx.fillRect(0, 0, 256, 320);
+  ctx.fillStyle = '#f8fafc';
+  ctx.fillRect(14, 14, 228, 292);
+  ctx.fillStyle = bgTone;
+  ctx.fillRect(22, 22, 212, 222);
+
+  // Classic monochrome studio portrait
+  ctx.fillStyle = '#1e293b';
+  ctx.beginPath();
+  ctx.ellipse(128, 232, 68, 56, 0, Math.PI, 0);
+  ctx.fill();
+  ctx.fillStyle = '#cbd5e1';
+  ctx.beginPath();
+  ctx.ellipse(128, 120, 34, 42, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#334155';
+  ctx.beginPath();
+  ctx.arc(128, 102, 36, Math.PI, 0);
+  ctx.fill();
+  if (bearded) {
+    ctx.fillStyle = '#94a3b8';
+    ctx.beginPath();
+    ctx.ellipse(128, 152, 32, 28, 0, 0, Math.PI);
+    ctx.fill();
+  } else {
+    ctx.fillStyle = '#334155';
+    ctx.beginPath();
+    ctx.arc(128, 76, 18, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  ctx.textAlign = 'center';
+  ctx.fillStyle = '#0f172a';
+  ctx.font = '800 16px system-ui, sans-serif';
+  ctx.fillText(name, 128, 270, 212);
+  ctx.fillStyle = '#475569';
+  ctx.font = '700 13px system-ui, sans-serif';
+  ctx.fillText(years, 128, 292);
+
+  return new THREE.MeshStandardMaterial({
+    map: finalizeColorTex(c, 1, 1, true),
+    roughness: 0.36
+  });
+}
+
+function makeSpeckledGraniteMat(baseHex: string, seed: number, roughness: number, rx = 2, ry = 2): THREE.MeshStandardMaterial {
+  const S = 256;
+  const rng = mulberry32(seed);
+  const [c, ctx] = makeCanvas(S, S);
+  const [hc, hctx] = makeCanvas(S, S);
+  ctx.fillStyle = baseHex;
+  ctx.fillRect(0, 0, S, S);
+  hctx.fillStyle = '#808080';
+  hctx.fillRect(0, 0, S, S);
+
+  for (let i = 0; i < 6500; i++) {
+    const x = rng() * S;
+    const y = rng() * S;
+    const sz = 1 + rng() * 2.6;
+    const t = rng();
+    ctx.fillStyle =
+      t < 0.36
+        ? 'rgba(24,26,28,0.55)'
+        : t < 0.72
+          ? 'rgba(248,248,246,0.48)'
+          : 'rgba(130,126,120,0.42)';
+    ctx.fillRect(x, y, sz, sz);
+    const hv = Math.round(108 + t * 44);
+    hctx.fillStyle = `rgb(${hv},${hv},${hv})`;
+    hctx.fillRect(x, y, sz, sz);
+  }
+  return new THREE.MeshStandardMaterial({
+    map: finalizeColorTex(c, rx, ry),
+    normalMap: heightToNormalMap(hc, 1.15, rx, ry),
+    normalScale: new THREE.Vector2(0.32, 0.32),
+    roughness,
+    metalness: 0.08
+  });
+}
+
+function makePcMonitorScreenMat(): THREE.MeshStandardMaterial {
+  const [c, ctx] = makeCanvas(512, 320);
+  const g = ctx.createLinearGradient(0, 0, 512, 320);
+  g.addColorStop(0, '#0f2d5e');
+  g.addColorStop(1, '#1e6091');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, 512, 320);
+
+  // Code IDE window
+  ctx.fillStyle = '#1e293b';
+  ctx.fillRect(36, 28, 360, 232);
+  ctx.fillStyle = '#0f172a';
+  ctx.fillRect(36, 28, 360, 26);
+  ctx.fillStyle = '#93c5fd';
+  ctx.font = '700 13px monospace';
+  ctx.fillText('main.py — Tin học 12 · THPT Số 1 Tư Nghĩa', 48, 46);
+
+  const code = [
+    ['def chao_mung():', '#38bdf8'],
+    ['    truong = "THPT So 1 Tu Nghia"', '#86efac'],
+    ['    lop = "12A08 - K43 (2026)"', '#fde047'],
+    ['    print(f"Chao mung {lop}!")', '#f8fafc'],
+    ['for i in range(1, 51):', '#c084fc'],
+    ['    print("50 nam vung buoc!")', '#f8fafc']
+  ];
+  code.forEach(([line, col], i) => {
+    ctx.fillStyle = col;
+    ctx.fillText(line, 52, 82 + i * 26);
+  });
+
+  // Taskbar
+  ctx.fillStyle = '#0b1324';
+  ctx.fillRect(0, 290, 512, 30);
+  ctx.fillStyle = '#38bdf8';
+  ctx.fillRect(10, 296, 18, 18);
+
+  const tex = finalizeColorTex(c, 1, 1, true);
+  return new THREE.MeshStandardMaterial({
+    map: tex,
+    emissiveMap: tex,
+    emissive: new THREE.Color(0xffffff),
+    emissiveIntensity: 0.45,
+    roughness: 0.22
+  });
+}
+
+function makeAudVelvetCurtainMat(hex: string, withEmblem: boolean): THREE.MeshStandardMaterial {
+  const [c, ctx] = makeCanvas(512, 512);
+  const [hc, hctx] = makeCanvas(512, 512);
+  ctx.fillStyle = hex;
+  ctx.fillRect(0, 0, 512, 512);
+  hctx.fillStyle = '#808080';
+  hctx.fillRect(0, 0, 512, 512);
+
+  // Rich vertical velvet pleats matching real Hội Trường stage!
+  const pleats = withEmblem ? 10 : 18;
+  for (let x = 0; x < 512; x++) {
+    const wave = Math.sin((x / 512) * Math.PI * 2 * pleats);
+    ctx.fillStyle = wave >= 0 ? `rgba(255,255,255,${wave * 0.14})` : `rgba(0,0,0,${-wave * 0.34})`;
+    ctx.fillRect(x, 0, 1, 512);
+    const hv = Math.round(128 + wave * 96);
+    hctx.fillStyle = `rgb(${hv},${hv},${hv})`;
+    hctx.fillRect(x, 0, 1, 512);
+  }
+
+  if (withEmblem) {
+    // Crisp golden Hammer-Sickle (left) & 5-pointed Star (right) in upper center
+    ctx.fillStyle = '#facc15';
+    ctx.shadowColor = 'rgba(0,0,0,0.45)';
+    ctx.shadowBlur = 6;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.font = '900 108px system-ui, sans-serif';
+    ctx.fillText('☭', 194, 154);
+    ctx.font = '900 112px system-ui, sans-serif';
+    ctx.fillText('★', 324, 152);
+  }
+
+  return new THREE.MeshStandardMaterial({
+    map: finalizeColorTex(c, withEmblem ? 1 : 2, 1, withEmblem),
+    normalMap: heightToNormalMap(hc, 2.2, withEmblem ? 1 : 2, 1, withEmblem),
+    normalScale: new THREE.Vector2(0.85, 0.85),
+    roughness: 0.84,
+    metalness: 0.02
+  });
+}
+
+function makeGymSlateCourtFloorMat(): THREE.MeshStandardMaterial {
+  const S = 1024;
+  const rng = mulberry32(202509);
+  const [c, ctx] = makeCanvas(S, S);
+  const [rc, rctx] = makeCanvas(S, S);
+
+  // Matte slate-blue painted concrete (#879fb0) matching real Nhà Tập Đa Năng!
+  ctx.fillStyle = '#879fb0';
+  ctx.fillRect(0, 0, S, S);
+  rctx.fillStyle = 'rgb(162,162,162)';
+  rctx.fillRect(0, 0, S, S);
+
+  // Subtle floor trowel variation & shoe scuff mottling
+  for (let i = 0; i < 180; i++) {
+    const x = rng() * S;
+    const y = rng() * S;
+    const rad = 24 + rng() * 78;
+    const g = ctx.createRadialGradient(x, y, 2, x, y, rad);
+    g.addColorStop(0, rng() > 0.5 ? 'rgba(255,255,255,0.045)' : 'rgba(35,48,60,0.06)');
+    g.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = g;
+    ctx.fillRect(x - rad, y - rad, rad * 2, rad * 2);
+  }
+
+  // Subtle concrete joint grid
+  ctx.strokeStyle = 'rgba(42,56,68,0.16)';
+  ctx.lineWidth = 1.5;
+  for (let p = 128; p < S; p += 128) {
+    ctx.beginPath();
+    ctx.moveTo(p, 0);
+    ctx.lineTo(p, S);
+    ctx.moveTo(0, p);
+    ctx.lineTo(S, p);
+    ctx.stroke();
+  }
+
+  // Outer YELLOW multi-sport / volleyball court boundary (18m × 9m centered across court!)
+  ctx.strokeStyle = '#facc15';
+  ctx.lineWidth = 6;
+  ctx.strokeRect(110, 170, 804, 684);
+  ctx.beginPath();
+  // Volleyball centerline + 3m attack lines
+  ctx.moveTo(512, 170);
+  ctx.lineTo(512, 854);
+  ctx.moveTo(378, 170);
+  ctx.lineTo(378, 854);
+  ctx.moveTo(646, 170);
+  ctx.lineTo(646, 854);
+  ctx.stroke();
+
+  // 3 parallel WHITE badminton courts (running North-South cleanly!)
+  ctx.strokeStyle = '#f8fafc';
+  ctx.lineWidth = 5;
+  const cw = 236;
+  const ch = 640;
+  const cy0 = 192;
+  const cxs = [98, 394, 690];
+  for (const x0 of cxs) {
+    ctx.strokeRect(x0, cy0, cw, ch);
+    // Inner singles sidelines
+    ctx.lineWidth = 3.5;
+    ctx.beginPath();
+    ctx.moveTo(x0 + 20, cy0);
+    ctx.lineTo(x0 + 20, cy0 + ch);
+    ctx.moveTo(x0 + cw - 20, cy0);
+    ctx.lineTo(x0 + cw - 20, cy0 + ch);
+    // Net centerline
+    const midY = cy0 + ch * 0.5;
+    ctx.moveTo(x0, midY);
+    ctx.lineTo(x0 + cw, midY);
+    // Short service lines
+    ctx.moveTo(x0, midY - 96);
+    ctx.lineTo(x0 + cw, midY - 96);
+    ctx.moveTo(x0, midY + 96);
+    ctx.lineTo(x0 + cw, midY + 96);
+    // Back doubles service lines
+    ctx.moveTo(x0, cy0 + 36);
+    ctx.lineTo(x0 + cw, cy0 + 36);
+    ctx.moveTo(x0, cy0 + ch - 36);
+    ctx.lineTo(x0 + cw, cy0 + ch - 36);
+    // Center service dividers
+    ctx.moveTo(x0 + cw * 0.5, cy0);
+    ctx.lineTo(x0 + cw * 0.5, midY - 96);
+    ctx.moveTo(x0 + cw * 0.5, midY + 96);
+    ctx.lineTo(x0 + cw * 0.5, cy0 + ch);
+    ctx.stroke();
+    ctx.lineWidth = 5;
+  }
+
+  return new THREE.MeshStandardMaterial({
+    map: finalizeColorTex(c, 1, 1, true),
+    roughnessMap: finalizeDataTex(rc, 1, 1, true),
+    roughness: 0.72,
+    metalness: 0.04
+  });
+}
+
+function makeGymPictogramsMat(): THREE.MeshStandardMaterial {
+  const [c, ctx] = makeCanvas(768, 256);
+  ctx.fillStyle = '#e5dcb2';
+  ctx.fillRect(0, 0, 768, 256);
+
+  const panels = [
+    { x: 16, bg: '#1e3a8a', fg: '#facc15', title: 'CẦU LÔNG', ico: '🏸' },
+    { x: 268, bg: '#b91c1c', fg: '#ffffff', title: 'XE ĐẠP', ico: '🚴' },
+    { x: 520, bg: '#1e3a8a', fg: '#fb923c', title: 'BÓNG CHUYỀN', ico: '🏐' }
+  ];
+  for (const p of panels) {
+    ctx.fillStyle = p.bg;
+    ctx.fillRect(p.x, 16, 232, 224);
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = 6;
+    ctx.strokeRect(p.x + 6, 22, 220, 212);
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.font = '900 84px system-ui, sans-serif';
+    ctx.fillStyle = p.fg;
+    ctx.fillText(p.ico, p.x + 116, 114);
+    ctx.font = '900 22px system-ui, sans-serif';
+    ctx.fillStyle = '#ffffff';
+    ctx.fillText(p.title, p.x + 116, 198);
+  }
+  return new THREE.MeshStandardMaterial({
+    map: finalizeColorTex(c, 1, 1, true),
+    roughness: 0.45
+  });
+}
+
+function makeBenchInscriptionMat(
+  bgHex: string,
+  textHex: string,
+  line1: string,
+  line2: string
+): THREE.MeshStandardMaterial {
+  const [c, ctx] = makeCanvas(512, 160);
+  ctx.fillStyle = bgHex;
+  ctx.fillRect(0, 0, 512, 160);
+  const rng = mulberry32(line1.length * 97);
+  for (let i = 0; i < 1600; i++) {
+    ctx.fillStyle = rng() > 0.5 ? 'rgba(255,255,255,0.14)' : 'rgba(20,24,22,0.12)';
+    ctx.fillRect(rng() * 512, rng() * 160, 2, 2);
+  }
+  ctx.strokeStyle = 'rgba(255,255,255,0.28)';
+  ctx.lineWidth = 4;
+  ctx.strokeRect(6, 6, 500, 148);
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillStyle = textHex;
+  ctx.font = '900 28px system-ui, sans-serif';
+  ctx.fillText(line1, 256, 58, 476);
+  ctx.font = '800 22px system-ui, sans-serif';
+  ctx.fillText(line2, 256, 110, 476);
+  return new THREE.MeshStandardMaterial({
+    map: finalizeColorTex(c, 1, 1, true),
+    roughness: 0.42
+  });
+}
+
+// =========================================================================
 // MAIN MATERIAL BANK FACTORY
 // =========================================================================
 export function createMaterialBank(): MaterialBank {
@@ -3123,6 +4306,15 @@ export function createMaterialBank(): MaterialBank {
     envMapIntensity: 2.2
   });
   glassWindow.userData.noGTAO = true;
+
+  const blueWaterJug = new THREE.MeshStandardMaterial({
+    color: 0x38bdf8,
+    roughness: 0.14,
+    metalness: 0.06,
+    transparent: true,
+    opacity: 0.72
+  });
+  blueWaterJug.userData.noGTAO = true;
 
   return {
     // Gate & Fence (exact 2025–2026 palette)
@@ -3267,6 +4459,117 @@ export function createMaterialBank(): MaterialBank {
       timeUniform.value = elapsed;
       poolWaterNormal.offset.set(elapsed * 0.032, elapsed * 0.022);
       lakeWaterNormal.offset.set(elapsed * 0.014, -elapsed * 0.011);
-    }
+    },
+
+    // 2025–2026 Walkable Interiors & Campus Micro-Props
+    // Classroom 12A08 Micro-Details
+    noiQuyHocSinh: makeNoiQuyHocSinhMat(),
+    firstAidChart: makeFirstAidChartMat(),
+    rearBacHoBanner: makeHorizontalBannerMat(
+      'SỐNG, CHIẾN ĐẤU, LAO ĐỘNG, HỌC TẬP THEO GƯƠNG BÁC HỒ VĨ ĐẠI !',
+      '#b91c1c',
+      '#fde047',
+      '#facc15'
+    ),
+    youthSwitchPlaque: makeYouthSwitchPlaqueMat(),
+    teacherGreenCloth: makeFabricClothMat('#1f6e3d', 0.11, true),
+    yellowDoorNotice: makeYellowDoorNoticeMat(),
+    maroonBaseboard: makeGlossTileMat('#8a3c36', '#5c2622', 4, 831, 0.34, 4, 1),
+    honeyOakDesk: makeWoodMat('#d8b37c', 'rgba(135,92,42,0.22)', 832, 0.42),
+
+    // Phòng Truyền Thống (3F Khu Hiệu Bộ)
+    pttWoodSlatWall: makePttWoodSlatWallMat(),
+    pttCrimsonCove: new THREE.MeshStandardMaterial({ color: 0xc4121b, roughness: 0.24, metalness: 0.08 }),
+    pttCreamGlossTile: makeGlossTileMat('#e8e2d8', '#c8c0b4', 4, 841, 0.16, 4, 4),
+    pttNationalStandardFlag: makePttNationalStandardFlagMat(),
+    pttLaborMedal: makePttLaborMedalMat(),
+    pttPrincipalsBoard: makePttPrincipalsBoardMat(),
+    pttBlueCloth: makeFabricClothMat('#0f7ad6', 0.14, true),
+
+    // Thư Viện Trường & Kho Sách (2F Stage Block Right)
+    libGorkyBanner: makeHorizontalBannerMat(
+      'HÃY YÊU QUÝ SÁCH VÌ SÁCH LÀ NGUỒN GỐC CỦA MỌI TRI THỨC (Gorky)',
+      '#243f7d',
+      '#facc15',
+      '#93c5fd'
+    ),
+    libDiderotBanner: makeHorizontalBannerMat(
+      'KHÔNG CÓ SÁCH KHÔNG CÓ TRI THỨC (Di-đơ-rô)',
+      '#243f7d',
+      '#facc15',
+      '#93c5fd'
+    ),
+    libNoticeBoard: makeLibNoticeBoardMat(),
+    libRulesPlaque: makeLibRulesPlaqueMat(),
+    libSageFloorTile: makeGlossTileMat('#7d8c83', '#5c6a62', 4, 851, 0.24, 5, 5),
+    libBookshelfFilled: makeLibBookshelfFilledMat(),
+    crimsonStool: new THREE.MeshStandardMaterial({ color: 0xc81e24, roughness: 0.34, metalness: 0.04 }),
+
+    // Phòng Tin Học VI TÍNH 1 & Phòng Thí Nghiệm Hóa – Sinh
+    chemChalkboard: makeChemChalkboardMat(),
+    chemScientistMendeleev: makeScientistPortraitMat('D. I. MENDELEEV', '1834 – 1907', '#3b3347', true),
+    chemScientistCurie: makeScientistPortraitMat('MARIE CURIE', '1867 – 1934', '#263a52', false),
+    labGraniteTop: makeSpeckledGraniteMat('#6b6a67', 861, 0.28, 3, 1),
+    labWhiteTile: makeGlossTileMat('#f2f4f3', '#b8c0bc', 4, 862, 0.18, 4, 2),
+    pcMonitorScreen: makePcMonitorScreenMat(),
+    navyCurtain: makeFabricClothMat('#1d4478', 0.16, true),
+    emeraldCurtain: makeFabricClothMat('#246b47', 0.16, true),
+    labPlaqueChem: makeRoomPlaqueMat('PHÒNG THÍ NGHIỆM HÓA – SINH'),
+    labPlaqueComp: makeRoomPlaqueMat('PHÒNG VI TÍNH 1'),
+    labPlaqueLib: makeRoomPlaqueMat('THƯ VIỆN'),
+    labPlaquePtt: makeRoomPlaqueMat('PHÒNG TRUYỀN THỐNG'),
+
+    // Hội Trường (SW Auditorium)
+    audGreenVelvet: makeAudVelvetCurtainMat('#1e5c26', false),
+    audCrimsonVelvet: makeAudVelvetCurtainMat('#b81822', true),
+    audPartyBanner: makeHorizontalBannerMat(
+      'ĐẢNG CỘNG SẢN VIỆT NAM QUANG VINH MUÔN NĂM !',
+      '#b81822',
+      '#fef08a',
+      '#f8fafc'
+    ),
+    audWhiteDadoTile: makeGlossTileMat('#eef2ec', '#cbd5ce', 4, 871, 0.22, 6, 2),
+    audMaroonAwning: makeCorrugatedRoof('#7d2926', '#561b18', 872, 4, 2, 0.3),
+
+    // Nhà Tập Đa Năng (NW Multi-Purpose Gymnasium)
+    gymSlateCourtFloor: makeGymSlateCourtFloorMat(),
+    gymBannerSports1: makeHorizontalBannerMat(
+      'TOÀN DÂN RÈN LUYỆN THÂN THỂ THEO GƯƠNG BÁC HỒ VĨ ĐẠI !',
+      '#b91c1c',
+      '#fde047',
+      '#fef08a'
+    ),
+    gymBannerSports2: makeHorizontalBannerMat(
+      'THỂ THAO ĐOÀN KẾT – TRUNG THỰC – CAO THƯỢNG – TIẾN BỘ !',
+      '#b91c1c',
+      '#fde047',
+      '#fef08a'
+    ),
+    gymBannerSports3: makeHorizontalBannerMat(
+      'KHỎE ĐỂ HỌC TẬP, LAO ĐỘNG XÂY DỰNG VÀ BẢO VỆ TỔ QUỐC !',
+      '#b91c1c',
+      '#fde047',
+      '#fef08a'
+    ),
+    gymPictograms: makeGymPictogramsMat(),
+    blackGranitePolished: makeSpeckledGraniteMat('#1d2126', 881, 0.14, 2, 2),
+
+    // Căn-tin & Outdoor Campus Micro-Props
+    canteenSign: makeRoomPlaqueMat('CĂN-TIN TRƯỜNG THPT SỐ 1 TƯ NGHĨA', 'PHỤC VỤ HỌC SINH · SẠCH SẼ – AN TOÀN'),
+    speckledGranite: makeSpeckledGraniteMat('#a3a7aa', 891, 0.34, 2, 2),
+    blueWaterJug,
+    trashGreen240L: new THREE.MeshStandardMaterial({ color: 0x1b9c4a, roughness: 0.44, metalness: 0.04 }),
+    benchInscriptionA3: makeBenchInscriptionMat(
+      '#2d6a4f',
+      '#fde047',
+      'TẬP THỂ LỚP A3 · KÍNH TẶNG',
+      'Niên khóa 2001 – 2004'
+    ),
+    benchInscriptionDongNam: makeBenchInscriptionMat(
+      '#b5b9bc',
+      '#1e3a8a',
+      'VLXD & TRANG TRÍ NỘI THẤT ĐÔNG NAM',
+      'ĐC: 115 - 117 Nguyễn Nghiêm, TT. La Hà'
+    )
   };
 }

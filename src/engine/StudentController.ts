@@ -596,14 +596,45 @@ export class StudentController {
   }
 
   // =========================================================================
-  // 4. BULLETPROOF RAY-MARCHED ANTI-CLIP CAMERA & INDOOR CEILING CLAMP
+  // 4. BULLETPROOF RAY-MARCHED ANTI-CLIP CAMERA & 7-ROOM INDOOR CEILING CLAMP
   // =========================================================================
-  private isInsideLowCeilingRoom(pos: THREE.Vector3): boolean {
-    // Dãy C Lớp 12A08 – K43 ground floor room & corridor (`X ∈ [-66.5, -55.5], Z ∈ [-118.5, -108.5]`, ceiling 4.14m)
-    if (pos.x <= -55.2 && pos.x >= -66.5 && pos.z <= -108.5 && pos.z >= -118.6 && pos.y < 3.4) return true;
-    // Rear Stage Block corridors & rooms (`X ∈ [-15.5, 22.5], Z ∈ [-103.5, -91.5]`)
-    if (pos.x >= -15.5 && pos.x <= 22.5 && pos.z <= -91.6 && pos.z >= -103.5) return true;
-    return false;
+  private getIndoorRoomProfile(pos: THREE.Vector3): {
+    indoors: boolean;
+    maxCamY: number;
+    targetDist: number;
+    shoulderOffset: number;
+    hideThreshold: number;
+    camLift: number;
+  } {
+    // 1. Dãy C Lớp 12A08 – K43 (`X ∈ [-66.5, -55.2], Z ∈ [-118.6, -108.5]`, ceiling ~3.64m above floor)
+    if (pos.x <= -55.2 && pos.x >= -66.5 && pos.z <= -108.5 && pos.z >= -118.6 && pos.y < 3.4) {
+      return { indoors: true, maxCamY: pos.y + 2.35, targetDist: 2.6, shoulderOffset: 0.52, hideThreshold: 1.42, camLift: 0.38 };
+    }
+    // 2–4. Stage Block 1F/2F/3F (`Phòng Thí Nghiệm`, `VI TÍNH 1`, `Thư Viện`, & corridors: ceiling ~3.55m above floor)
+    if (pos.x >= -15.5 && pos.x <= 22.5 && pos.z <= -91.6 && pos.z >= -103.5) {
+      return { indoors: true, maxCamY: pos.y + 2.35, targetDist: 2.65, shoulderOffset: 0.52, hideThreshold: 1.42, camLift: 0.38 };
+    }
+    // 5. 3F Khu Hiệu Bộ `Phòng Truyền Thống 50 Năm` & 3F corridor (`X ∈ [21.8, 35.2], Z ∈ [-30.2, -2.0], y >= 6.4`, ceiling 11.45m)
+    if (pos.x >= 21.8 && pos.x <= 35.2 && pos.z <= -2.0 && pos.z >= -30.2 && pos.y >= 6.4) {
+      return { indoors: true, maxCamY: Math.min(10.65, pos.y + 2.35), targetDist: 2.75, shoulderOffset: 0.5, hideThreshold: 1.42, camLift: 0.38 };
+    }
+    // 6. SW `Hội Trường` Auditorium (`X ∈ [-44.2, -25.8], Z ∈ [-138.2, -113.8]`, ceiling 6.20m)
+    if (pos.x >= -44.2 && pos.x <= -25.8 && pos.z <= -113.8 && pos.z >= -138.2 && pos.y < 5.6) {
+      return { indoors: true, maxCamY: 5.45, targetDist: 3.85, shoulderOffset: 0.36, hideThreshold: 1.15, camLift: 0.46 };
+    }
+    // 7. NW `Nhà Tập Đa Năng` Multi-Purpose Gym (`X ∈ [49.8, 76.2], Z ∈ [-80.2, -53.8]`, truss ceiling 9.0m)
+    if (pos.x >= 49.8 && pos.x <= 76.2 && pos.z <= -53.8 && pos.z >= -80.2 && pos.y < 8.5) {
+      return { indoors: true, maxCamY: 8.2, targetDist: 4.35, shoulderOffset: 0.0, hideThreshold: 0.95, camLift: 0.5 };
+    }
+    // Outdoors
+    return {
+      indoors: false,
+      maxCamY: Infinity,
+      targetDist: this.onBike ? 5.25 : 4.75,
+      shoulderOffset: 0,
+      hideThreshold: 0.85,
+      camLift: this.onBike ? 0.58 : 0.52
+    };
   }
 
   private resolveCameraAntiClip(
@@ -854,28 +885,27 @@ export class StudentController {
 
     // --- DEFAULT 3RD-PERSON CINEMATIC TRAILING CAMERA WITH RAY-MARCHED ANTI-CLIP ---
     // Full-body sneakers-to-head framing across Desktop (1280×800), Mobile Landscape (844×390),
-    // and Portrait Mobile (390×844) while keeping the upper half clear for gates & architecture.
-    const indoors = this.isInsideLowCeilingRoom(this.position);
-    const targetDist = indoors ? 2.6 : this.onBike ? 5.25 : 4.75;
+    // Portrait Mobile (390×844), and ALL 7 walkable indoor rooms (classrooms, labs, library, heritage, hall, gym).
+    const room = this.getIndoorRoomProfile(this.position);
+    const targetDist = room.targetDist;
     const anchorY = this.position.y + (this.onBike ? 1.32 : 1.24);
     const anchor = new THREE.Vector3(this.position.x, anchorY, this.position.z);
 
     // Behind cameraYaw (+sin, +cos) looking forward (-sin, -cos) over the student
     const backX = Math.sin(this.cameraYaw);
     const backZ = Math.cos(this.cameraYaw);
-    const pitchLift = -Math.sin(this.lookPitch) * targetDist * (indoors ? 0.42 : 0.56);
-    let rawCamY = anchorY + (indoors ? 0.38 : this.onBike ? 0.58 : 0.52) + pitchLift;
+    const pitchLift = -Math.sin(this.lookPitch) * targetDist * (room.indoors ? 0.42 : 0.56);
+    let rawCamY = anchorY + room.camLift + pitchLift;
     rawCamY = Math.max(this.position.y + 0.55, rawCamY);
-    if (indoors) {
-      rawCamY = Math.min(this.position.y + 2.35, rawCamY);
+    if (room.indoors) {
+      rawCamY = Math.min(room.maxCamY, rawCamY);
     }
 
-    // Right-shoulder offset indoors (e.g. Lớp 12A08) so teaching wall & desks stay unobstructed
-    const shoulderOffset = indoors ? 0.52 : 0;
+    // Right-shoulder offset in indoor rooms so teaching walls, lab islands & exhibits stay unobstructed
     const desiredPos = new THREE.Vector3(
-      anchor.x + backX * targetDist + rightX * shoulderOffset,
+      anchor.x + backX * targetDist + rightX * room.shoulderOffset,
       rawCamY,
-      anchor.z + backZ * targetDist + rightZ * shoulderOffset
+      anchor.z + backZ * targetDist + rightZ * room.shoulderOffset
     );
 
     const safePos = this.resolveCameraAntiClip(anchor, desiredPos, campus);
@@ -908,10 +938,9 @@ export class StudentController {
       this.camLook.lerp(desiredLook, 1 - Math.exp(-dt * 18));
     }
 
-    // Auto-hide avatar mesh when backed tight against a classroom rear wall or corner so board/scene stays 100% clear
+    // Auto-hide avatar mesh when backed tight against a room rear wall or corner so board/exhibits stay 100% clear
     if (!this.tourHidden) {
-      const hideThreshold = indoors ? 1.42 : 0.85;
-      const tooClose = this.camPos.distanceTo(anchor) < hideThreshold;
+      const tooClose = this.camPos.distanceTo(anchor) < room.hideThreshold;
       this.avatarGroup.visible = !tooClose;
       this.bikeGroup.visible = !tooClose && this.onBike;
     }
