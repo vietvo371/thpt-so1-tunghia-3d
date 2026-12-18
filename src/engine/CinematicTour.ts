@@ -173,3 +173,147 @@ export class CinematicTour {
     camera.lookAt(this.tmpLook);
   }
 }
+
+// =========================================================================
+// CHÙA MINH ĐỨC — NÚI THIÊN MÃ (TP. QUẢNG NGÃI) 36-SECOND 7-ACT FLYCAM TOUR
+// =========================================================================
+
+export const MINHDUC_TOUR_DURATION = 36.0;
+export type MinhDucTourSegment = 'day' | 'golden' | 'night';
+
+/**
+ * Segment A (`0.0–27.0s`, `sunny_day`): Continuous single-take coastal-to-sanctuary flight!
+ * Every doorway & portal coordinate mathematically verified against MinhDucBuilder.ts & MinhDucSanctuary.ts:
+ * - Act 1 ( 0.0– 5.5s): Above Sông Trà Khúc & crimson-cable Cầu Cổ Lũy -> Núi Thiên Mã rim
+ * - Act 2 ( 5.5–12.0s): Quảng Trường Đại Bi, lotus canopies, 18 La Hán -> vertical climb up 125m Quan Âm
+ * - Act 3 (12.0–17.0s): Full Chính Điện elevation (CHÙA MINH ĐỨC, 7 arches, 5 statues incl. 18-arm Chuẩn Đề)
+ * - Act 4 (17.0–21.5s): Cinewhoop through Tiền Sảnh front portal (X=-102.6 clear of col X=-104.5 & jamb -101.1,
+ *   Y=7.2 below 10.46 lintel), sweeping 7 jewel Buddhas & coffered dragon-lotus ceiling, exiting cleanly via
+ *   6m-wide rear portal X=-91.4 (clear between Buddha #5 maxX=-93.8 & Buddha #6 minX=-88.2) into Sân Trong!
+ * - Act 5 (21.5–27.0s): Straight through 8.8m-wide Đại Hùng Bảo Điện mahogany portal (X=-104.5, Y=7.5 < 10.5)
+ *   rising inside 49×40×26m cathedral hall framing ALL 3× 21m polychrome Buddhas, 26m gold columns, 64 reliefs & altar!
+ */
+const MINHDUC_DAY_KEYFRAMES: TourKeyframe[] = [
+  // Act 1 (0.0–5.5s): Coastal Approach over Sông Trà Khúc & crimson-cable Cầu Cổ Lũy -> Núi Thiên Mã
+  { t: 0.0, pos: [126, 16, 865], look: [-8, 12, 65] },
+  { t: 2.8, pos: [92, 34, 415], look: [-4, 30, -24] },
+  { t: 5.5, pos: [44, 20, 128], look: [30, 44, -34] },
+
+  // Act 2 (5.5–12.0s): Hero Vertical Climb of 125m Snow-White Tượng Phật Bà Quan Thế Âm
+  { t: 7.4, pos: [64, 16, 78], look: [71.6, 54, -32] },
+  { t: 9.7, pos: [64, 68, 34], look: [71.6, 86, -28] }, // Brushed pewter Bình Cam Lồ, Vitarka hand & silk ribbons
+  { t: 12.0, pos: [50, 106, 30], look: [71.6, 108, -32] }, // Serene face, crimson Urna, pearl tassels & Bảo Quan crown!
+
+  // Act 3 (12.0–17.0s): Chính Điện Grand Elevation & 5 Polychrome Statues (18-arm Chuẩn Đề center!)
+  { t: 14.3, pos: [-26, 46, 84], look: [-104.5, 22, -22] },
+  { t: 16.4, pos: [-102.6, 13.8, 60.0], look: [-104.5, 13.2, 7.0] }, // Full front: CHÙA MINH ĐỨC, 7 arches, 5 statues!
+
+  // Act 4 (17.0–21.5s): Walkable Tiền Sảnh (7 Jewel Buddhas + Dragon-Lotus Ceiling) & Sân Trong Cinewhoop
+  { t: 17.5, pos: [-102.6, 7.3, 13.5], look: [-102.6, 7.4, -5.0] },  // Lined up on clear gap X=-102.6 (right of col -104.5)
+  { t: 18.2, pos: [-102.6, 7.2, 5.8], look: [-101.0, 8.2, -6.4] },   // Cleanly through front portal (X∈[-104.0,-101.3], Y<10.46)
+  { t: 19.0, pos: [-99.2, 7.3, 1.4], look: [-106.5, 8.6, -6.4] },    // Sweeps 7 jewel-toned Buddhas & cobalt-gold dragon ceiling!
+  { t: 19.8, pos: [-91.4, 7.2, -1.6], look: [-94.0, 7.8, -14.0] },   // Aligns dead-center on 6m rear portal (X∈[-95,-89])
+  { t: 20.5, pos: [-91.4, 7.2, -10.0], look: [-101.0, 11.2, -52.0] }, // Exits cleanly into Sân Trong between Buddha #5 & #6!
+  { t: 21.5, pos: [-100.2, 8.0, -24.5], look: [-104.5, 13.5, -52.0] }, // Sân Trong: 5-color flags, 4 golden roofs & hoành phi!
+
+  // Act 5 (21.5–27.0s): Majestic Đại Hùng Bảo Điện Interior (3× 21m Polychrome Buddhas & 26m Gold Columns!)
+  { t: 22.6, pos: [-104.5, 7.6, -42.5], look: [-104.5, 9.8, -68.0] }, // Dead-center approach past turquoise runner & Hộ Pháp
+  { t: 23.4, pos: [-104.5, 7.6, -52.0], look: [-104.5, 13.0, -86.4] }, // Cleanly through 8.8m × 6.4m mahogany portal!
+  { t: 24.4, pos: [-101.5, 9.6, -56.5], look: [-108.5, 14.5, -86.4] }, // Enters hall sweeping across A Di Đà (crimson) & Thích Ca!
+  { t: 25.8, pos: [-107.2, 12.2, -56.8], look: [-101.0, 14.8, -86.4] }, // Graceful glide revealing Thích Ca & Dược Sư (plum) + 64 reliefs!
+  { t: 27.4, pos: [-104.5, 13.8, -55.2], look: [-104.5, 14.2, -86.4] }  // Grand centered nave reveal framing ALL 3× 21m Buddhas & altar!
+];
+
+/**
+ * Segment B (`27.0–31.0s`, `golden_hour`): Long Hoa Viên — Golden Phật Di Lặc & Twin Winged Thiên Mã (`(-230, -14, +48)`)!
+ * Extended `[-0.4s .. +4.4s]` around local `[0..4.0s]` for silky Hollywood cross-dissolves at both ends.
+ */
+const MINHDUC_GOLDEN_KEYFRAMES: TourKeyframe[] = [
+  { t: -0.4, pos: [-194, 4.0, 82], look: [-230, -4.5, 48] },
+  { t: 0.0, pos: [-198, 3.0, 83], look: [-230, -4.5, 48] },
+  { t: 2.0, pos: [-216, -1.2, 83], look: [-230, -4.6, 48] }, // Hero front-ESE sweep: THIÊN MÃ SƠN + Phật Di Lặc + Song Thiên Mã!
+  { t: 4.0, pos: [-236, 4.8, 86], look: [-230, -3.8, 48] },
+  { t: 4.4, pos: [-240, 6.4, 87], look: [-230, -3.4, 48] }
+];
+
+/**
+ * Segment C (`31.0–36.0s`, `festival_night`): Đêm Hoa Đăng Grand Aerial Finale!
+ * Frames 100% of golden-LED Chính Điện + dual white-halo 125m Quan Âm + lantern-lit Quảng Trường Đại Bi
+ * cleanly in BOTH 9:16 portrait and 16:9 landscape from start to finish!
+ */
+const MINHDUC_NIGHT_KEYFRAMES: TourKeyframe[] = [
+  { t: -0.4, pos: [88, 96, 212], look: [-10, 38, -32] },
+  { t: 0.0, pos: [80, 98, 222], look: [-10, 38, -32] },
+  { t: 2.5, pos: [52, 114, 268], look: [-12, 40, -32] },
+  { t: 5.0, pos: [24, 128, 315], look: [-14, 40, -32] }
+];
+
+export class MinhDucCinematicTour {
+  public readonly duration = MINHDUC_TOUR_DURATION;
+  private readonly segData: Record<
+    MinhDucTourSegment,
+    { pos: THREE.Vector3[]; look: THREE.Vector3[]; times: number[] }
+  >;
+  private readonly tmpPos = new THREE.Vector3();
+  private readonly tmpLook = new THREE.Vector3();
+
+  constructor() {
+    const pack = (kfs: TourKeyframe[]) => ({
+      pos: kfs.map((k) => new THREE.Vector3(...k.pos)),
+      look: kfs.map((k) => new THREE.Vector3(...k.look)),
+      times: kfs.map((k) => k.t)
+    });
+    this.segData = {
+      day: pack(MINHDUC_DAY_KEYFRAMES),
+      golden: pack(MINHDUC_GOLDEN_KEYFRAMES),
+      night: pack(MINHDUC_NIGHT_KEYFRAMES)
+    };
+  }
+
+  public getSegmentForTime(tSec: number): { segment: MinhDucTourSegment; localT: number; mood: 'sunny_day' | 'golden_hour' | 'festival_night' } {
+    if (tSec < 27.0) return { segment: 'day', localT: Math.max(0, tSec), mood: 'sunny_day' };
+    if (tSec < 31.0) return { segment: 'golden', localT: tSec - 27.0, mood: 'golden_hour' };
+    return { segment: 'night', localT: tSec - 31.0, mood: 'festival_night' };
+  }
+
+  public applySegmentToCamera(
+    segment: MinhDucTourSegment,
+    localT: number,
+    camera: THREE.PerspectiveCamera
+  ): void {
+    const data = this.segData[segment];
+    sampleTimedSpline(data.pos, data.times, localT, this.tmpPos);
+    sampleTimedSpline(data.look, data.times, localT, this.tmpLook);
+
+    // Subtle aerial hover micro-float strictly outdoors (zero inside portals/halls for exact clearance!)
+    const isIndoor = segment === 'day' && localT > 16.8 && localT < 27.5;
+    if (!isIndoor) {
+      this.tmpPos.y += Math.sin(localT * 0.72) * 0.14;
+    }
+
+    // Smart FOV: wide scenic framing in 9:16 Portrait (68° outdoors -> 79° inside Tiền Sảnh / Đại Hùng Bảo Điện!)
+    // and clean architectural cinema framing in 16:9 Landscape (46° outdoors -> 58° indoors!)
+    let indoorBoost = 0;
+    if (segment === 'day') {
+      const tienSanh = Math.max(0, Math.min(1, 1 - Math.abs(localT - 19.2) / 1.8));
+      const daiHung = Math.max(0, Math.min(1, (localT - 23.0) / 1.8));
+      indoorBoost = Math.max(tienSanh * 0.75, daiHung);
+    }
+    const baseFov = camera.aspect < 1 ? 68 : 46;
+    const boostMax = camera.aspect < 1 ? 11 : 12;
+    const targetFov = baseFov + indoorBoost * boostMax;
+
+    if (Math.abs(camera.fov - targetFov) > 0.05) {
+      camera.fov = targetFov;
+      camera.updateProjectionMatrix();
+    }
+
+    camera.position.copy(this.tmpPos);
+    camera.lookAt(this.tmpLook);
+  }
+
+  public applyToCamera(tSec: number, camera: THREE.PerspectiveCamera): void {
+    const { segment, localT } = this.getSegmentForTime(Math.max(0, Math.min(this.duration, tSec)));
+    this.applySegmentToCamera(segment, localT, camera);
+  }
+}

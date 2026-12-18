@@ -1,15 +1,24 @@
 import * as THREE from 'three';
 import type { ColliderBox } from '../WorldTypes';
 import type { MinhDucMaterialBank } from './MinhDucMaterials';
+import {
+  buildFiveFrontTerraceStatues,
+  buildGiantBuddha21m,
+  buildLongHoaVienDiLacGroup,
+  buildStandingGoldenQuanAm,
+  buildTienSanhJewelBuddha
+} from './MinhDucSculptures';
 
 /**
- * Museum-Grade Sculpted Buddhist Statues & Walkable Sacred Interiors for Chùa Minh Đức
- * (Núi Thiên Mã, TP. Quảng Ngãi — 100% Photo-Verified 2026 Blueprint).
- *
- * All static geometry is added directly to `parent` (`MinhDucBuilder.group`) BEFORE
- * `batchStaticGroup()` runs so thousands of ornate lotus petals, columns, reliefs,
- * and statues merge into ultra-fast batched draw calls (`castShadow = false` inside
- * sanctuaries so shadow pass stays locked at 60 FPS!).
+ * Museum-Grade Walkable Sacred Interiors for Chùa Minh Đức (Núi Thiên Mã, TP. Quảng Ngãi).
+ * 100% Photo-Verified AAA 2026 Blueprint (`B04`–`B07`, `C05`–`C06`):
+ * - Hero figure sculptures delegate cleanly to `MinhDucSculptures.ts`.
+ * - Architectural details (`Đại Hùng Bảo Điện` 3.2m pierced gilded `chữ Vạn` beam aprons,
+ *   dark-bronze clerestory transoms, coffered sky ceiling, carved lotus column capitals & marble
+ *   plinths, 64 double-framed polychrome bas-reliefs, arched swastika side niches, 5-panel
+ *   `CÚNG DƯỜNG TAM BẢO` altar, S-scroll tripod `đỉnh đồng`, `lộc bình`, glowing pink lotus lamps,
+ *   palace lanterns, and `Tiền Sảnh` coffered dragon-lotus beams + end-wall Zen poem plaques) are
+ *   built directly into `parent` BEFORE `batchStaticGroup()` runs so mobile stays locked at 60 FPS!
  */
 
 interface SharedSanctuaryMats {
@@ -18,17 +27,20 @@ interface SharedSanctuaryMats {
   cushionTaupe: THREE.MeshStandardMaterial;
   goldBright: THREE.MeshStandardMaterial;
   whiteMarble: THREE.MeshStandardMaterial;
-  blueCollar: THREE.MeshStandardMaterial;
   emeraldPanel: THREE.MeshStandardMaterial;
   rockDark: THREE.MeshStandardMaterial;
   warmCandleGlow: THREE.MeshStandardMaterial;
   clerestoryGlow: THREE.MeshBasicMaterial;
-  guardianArmor: THREE.MeshStandardMaterial;
-  elephantWhite: THREE.MeshStandardMaterial;
-  lionBlueGold: THREE.MeshStandardMaterial;
   crimsonSilk: THREE.MeshStandardMaterial;
   darkBronze: THREE.MeshStandardMaterial;
   plumBronze: THREE.MeshStandardMaterial;
+  skyCofferRib: THREE.MeshStandardMaterial;
+  lanternGlow: THREE.MeshStandardMaterial;
+  lotusLampPink: THREE.MeshStandardMaterial;
+  lotusLampBase: THREE.MeshStandardMaterial;
+  turqMullion: THREE.MeshStandardMaterial;
+  zenPoemBoard: THREE.MeshStandardMaterial;
+  mahoganyPlain: THREE.MeshStandardMaterial;
 }
 
 let sharedCache: SharedSanctuaryMats | null = null;
@@ -36,14 +48,41 @@ function getShared(): SharedSanctuaryMats {
   if (sharedCache) return sharedCache;
   const mk = (color: number, roughness = 0.55, metalness = 0.08) =>
     new THREE.MeshStandardMaterial({ color, roughness, metalness });
+
+  // Procedural dark-mahogany Zen poem plaque texture for Tiền Sảnh end walls (`C06`)
+  const makePoemMat = (): THREE.MeshStandardMaterial => {
+    const c = document.createElement('canvas');
+    c.width = 512;
+    c.height = 192;
+    const ctx = c.getContext('2d');
+    if (ctx) {
+      ctx.fillStyle = '#331510';
+      ctx.fillRect(0, 0, 512, 192);
+      ctx.strokeStyle = '#dfb434';
+      ctx.lineWidth = 8;
+      ctx.strokeRect(10, 10, 492, 172);
+      ctx.lineWidth = 2;
+      ctx.strokeRect(20, 20, 472, 152);
+      ctx.fillStyle = '#f2cf66';
+      ctx.font = 'bold 24px serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('HÍT VÀO TÂM TĨNH LẶNG, THỞ RA MIỆNG MỈM CƯỜI', 256, 72);
+      ctx.fillText('AN TRÚ TRONG HIỆN TẠI, GIỜ PHÚT ĐẸP TUYỆT VỜI', 256, 122);
+    }
+    const tex = new THREE.CanvasTexture(c);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.needsUpdate = true;
+    return new THREE.MeshStandardMaterial({ map: tex, roughness: 0.48, metalness: 0.14 });
+  };
+
   sharedCache = {
     hairDark: mk(0x1b2028, 0.72, 0.05),
     brocadeRug: mk(0x8e1b18, 0.9, 0.0),
-    cushionTaupe: mk(0x80644e, 0.92, 0.0),
-    goldBright: mk(0xe4b83b, 0.26, 0.8),
-    whiteMarble: mk(0xefede8, 0.48, 0.04),
-    blueCollar: mk(0x3a548d, 0.52, 0.12),
-    emeraldPanel: mk(0x1d5446, 0.45, 0.1),
+    cushionTaupe: mk(0x8a6f59, 0.92, 0.0),
+    goldBright: mk(0xe4b83b, 0.24, 0.82),
+    whiteMarble: mk(0xf1efe9, 0.44, 0.04),
+    emeraldPanel: mk(0x1c594b, 0.45, 0.1),
     rockDark: mk(0x4c4f54, 0.9, 0.02),
     warmCandleGlow: new THREE.MeshStandardMaterial({
       color: 0xffe8a3,
@@ -51,13 +90,27 @@ function getShared(): SharedSanctuaryMats {
       emissiveIntensity: 1.4,
       roughness: 0.25
     }),
-    clerestoryGlow: new THREE.MeshBasicMaterial({ color: 0xeaf4ff }),
-    guardianArmor: mk(0x2d6b56, 0.36, 0.52),
-    elephantWhite: mk(0xf1efe9, 0.62, 0.04),
-    lionBlueGold: mk(0x2b6e8c, 0.48, 0.25),
-    crimsonSilk: mk(0xa81c1c, 0.62, 0.08),
-    darkBronze: mk(0x4f3828, 0.34, 0.66),
-    plumBronze: mk(0x6d404a, 0.32, 0.62)
+    clerestoryGlow: new THREE.MeshBasicMaterial({ color: 0xfff5dc }),
+    crimsonSilk: mk(0xa81c1c, 0.58, 0.08),
+    darkBronze: mk(0x4a3425, 0.34, 0.66),
+    plumBronze: mk(0x6d404a, 0.32, 0.62),
+    skyCofferRib: mk(0xd8e8f6, 0.72, 0.02),
+    lanternGlow: new THREE.MeshStandardMaterial({
+      color: 0xffe19c,
+      emissive: 0xff9a2e,
+      emissiveIntensity: 1.25,
+      roughness: 0.3
+    }),
+    lotusLampPink: new THREE.MeshStandardMaterial({
+      color: 0xff94c2,
+      emissive: 0xff4f9e,
+      emissiveIntensity: 0.95,
+      roughness: 0.28
+    }),
+    lotusLampBase: mk(0xded5c8, 0.58, 0.06),
+    turqMullion: mk(0x2d8a7e, 0.46, 0.12),
+    zenPoemBoard: makePoemMat(),
+    mahoganyPlain: mk(0x4b1a16, 0.42, 0.08)
   };
   return sharedCache;
 }
@@ -123,322 +176,11 @@ function addBoxCol(
   return m;
 }
 
-/** Builds a sculpted 2-tier radiating lotus pedestal (`Đài Sen`) */
-function addLotusThrone(
-  parent: THREE.Object3D,
-  petalMat: THREE.Material,
-  trimMat: THREE.Material,
-  x: number,
-  baseY: number,
-  z: number,
-  radius: number,
-  height: number,
-  petals = 18,
-  cast = false
-): void {
-  // Lower inverted lotus ring + waist + upper upturned lotus ring
-  addMesh(parent, new THREE.CylinderGeometry(radius * 0.86, radius * 0.96, height * 0.34, 20), trimMat, x, baseY + height * 0.17, z, { cast });
-  addMesh(parent, new THREE.CylinderGeometry(radius * 0.98, radius * 0.82, height * 0.56, 20), petalMat, x, baseY + height * 0.62, z, { cast });
-  addMesh(parent, new THREE.CylinderGeometry(radius * 0.96, radius * 0.96, height * 0.14, 20), trimMat, x, baseY + height * 0.94, z, { cast });
-
-  const petalGeo = new THREE.SphereGeometry(radius * 0.24, 8, 6);
-  for (let i = 0; i < petals; i++) {
-    const a = (i / petals) * Math.PI * 2;
-    const px = x + Math.cos(a) * radius * 0.88;
-    const pz = z + Math.sin(a) * radius * 0.88;
-    addMesh(parent, petalGeo, petalMat, px, baseY + height * 0.65, pz, {
-      ry: -a + Math.PI / 2,
-      rx: -0.22,
-      sx: 0.95,
-      sy: (height * 0.58) / (radius * 0.44),
-      sz: 0.48,
-      cast
-    });
-  }
-}
-
-/** Builds a sculpted pointed flame mandorla + circular head halo (`Hào Quang Lửa`) */
-function addFlameMandorla(
-  parent: THREE.Object3D,
-  haloMat: THREE.Material,
-  accentMat: THREE.Material,
-  x: number,
-  baseY: number,
-  z: number,
-  width: number,
-  height: number,
-  rotY = 0
-): void {
-  const g = new THREE.Group();
-  g.position.set(x, baseY, z);
-  g.rotation.y = rotY;
-
-  // Pointed almond-shaped flame body halo (nested layered sculpted rings)
-  const bodyRing = new THREE.Mesh(new THREE.TorusGeometry(width * 0.44, width * 0.055, 8, 24), haloMat);
-  bodyRing.scale.set(1.0, height / (width * 0.92), 0.38);
-  bodyRing.position.set(0, height * 0.48, 0);
-  bodyRing.userData.noGTAO = true;
-  g.add(bodyRing);
-
-  const innerDisc = new THREE.Mesh(new THREE.CylinderGeometry(width * 0.42, width * 0.42, 0.08, 24), accentMat);
-  innerDisc.rotation.x = Math.PI / 2;
-  innerDisc.scale.set(1.0, 1.0, height / (width * 0.92));
-  innerDisc.position.set(0, height * 0.48, -0.06);
-  innerDisc.userData.noGTAO = true;
-  g.add(innerDisc);
-
-  // Sculpted radiating flame tongues around outer arch
-  const flames = 15;
-  const fGeo = new THREE.ConeGeometry(width * 0.065, width * 0.22, 5);
-  for (let i = 0; i < flames; i++) {
-    const t = -0.78 + (i / (flames - 1)) * 1.56; // radians from top
-    const fx = Math.sin(t) * width * 0.48;
-    const fy = height * 0.48 + Math.cos(t) * height * 0.48;
-    const fl = new THREE.Mesh(fGeo, haloMat);
-    fl.position.set(fx, fy, 0.02);
-    fl.rotation.z = -t;
-    fl.scale.set(1, 1, 0.35);
-    fl.userData.noGTAO = true;
-    g.add(fl);
-  }
-
-  // Radiant circular head halo
-  const headHalo = new THREE.Mesh(new THREE.TorusGeometry(width * 0.21, width * 0.026, 8, 22), haloMat);
-  headHalo.position.set(0, height * 0.78, 0.06);
-  headHalo.userData.noGTAO = true;
-  g.add(headHalo);
-
-  parent.add(g);
-}
-
-/**
- * Reusable Museum-Grade Seated Buddha Sculpture (`scale` = total height from lotus seat to crown top!).
- * Supports exact 2026 Chùa Minh Đức polychrome & jewel-toned robes + exact mudras:
- * - `'dhyana'`      : Both hands in meditation lap (`Phật Thích Ca`)
- * - `'right_raised'`: Right hand raised in Vitarka/Abhaya (`Phật A Di Đà`)
- * - `'left_raised'` : Left hand raised in Vitarka/Abhaya (`Phật Dược Sư`)
- */
-function addSeatedBuddhaSculpture(
-  parent: THREE.Object3D,
-  mats: MinhDucMaterialBank,
-  sh: SharedSanctuaryMats,
-  x: number,
-  seatY: number,
-  z: number,
-  bodyH: number,
-  robeMat: THREE.Material,
-  skinMat: THREE.Material,
-  mudra: 'dhyana' | 'right_raised' | 'left_raised',
-  opts?: {
-    rotY?: number;
-    collarMat?: THREE.Material;
-    haloMat?: THREE.Material;
-    hairMat?: THREE.Material;
-    urna?: boolean;
-    cast?: boolean;
-  }
-): void {
-  const g = new THREE.Group();
-  g.position.set(x, seatY, z);
-  g.rotation.y = opts?.rotY ?? 0;
-
-  const s = bodyH / 16.8; // Normalized to 21m hero Buddha (`bodyH = 16.8m` above `4.2m` lotus throne!)
-  const cast = opts?.cast ?? false;
-  const hairMat = opts?.hairMat ?? sh.hairDark;
-
-  // 1. Cross-legged lotus posture (`Kiết Già` — broad sculpted folded thighs/knees)
-  const kneeBar = new THREE.Mesh(new THREE.CapsuleGeometry(1.75 * s, 7.6 * s, 10, 16), robeMat);
-  kneeBar.rotation.z = Math.PI / 2;
-  kneeBar.scale.set(1.0, 1.0, 1.48);
-  kneeBar.position.set(0, 1.65 * s, 0.75 * s);
-  kneeBar.castShadow = cast;
-  g.add(kneeBar);
-
-  for (const side of [-1, 1]) {
-    const kneeCap = new THREE.Mesh(new THREE.SphereGeometry(1.85 * s, 12, 10), robeMat);
-    kneeCap.scale.set(1.15, 0.88, 1.25);
-    kneeCap.position.set(side * 4.25 * s, 1.55 * s, 1.2 * s);
-    kneeCap.castShadow = cast;
-    g.add(kneeCap);
-  }
-  // Central tucked feet & draped front robe folds
-  const lapDrape = new THREE.Mesh(new THREE.SphereGeometry(2.1 * s, 12, 10), robeMat);
-  lapDrape.scale.set(1.3, 0.72, 0.95);
-  lapDrape.position.set(0, 1.85 * s, 2.05 * s);
-  g.add(lapDrape);
-
-  // 2. Sculpted Robed Torso + Broad Rounded Shoulders + Gold Collar / Bare Chest + `卍` Emblem
-  const torsoProfile = [
-    new THREE.Vector2(3.3 * s, 1.8 * s),
-    new THREE.Vector2(3.0 * s, 4.2 * s),
-    new THREE.Vector2(2.75 * s, 6.2 * s),
-    new THREE.Vector2(3.55 * s, 8.8 * s),
-    new THREE.Vector2(3.7 * s, 10.1 * s),
-    new THREE.Vector2(2.2 * s, 11.2 * s),
-    new THREE.Vector2(1.15 * s, 11.6 * s)
-  ];
-  const torso = new THREE.Mesh(new THREE.LatheGeometry(torsoProfile, 20), robeMat);
-  torso.scale.set(1.12, 1.0, 0.78);
-  torso.castShadow = cast;
-  g.add(torso);
-
-  // Bare porcelain-peach upper chest V-window + gold chest collar & `卍` emblem
-  const chestSkin = new THREE.Mesh(new THREE.SphereGeometry(1.55 * s, 14, 10), skinMat);
-  chestSkin.scale.set(1.05, 1.12, 0.58);
-  chestSkin.position.set(0, 9.7 * s, 2.05 * s);
-  g.add(chestSkin);
-
-  const collarMat = opts?.collarMat ?? sh.goldBright;
-  const collar = new THREE.Mesh(new THREE.TorusGeometry(1.55 * s, 0.26 * s, 8, 18, Math.PI * 1.15), collarMat);
-  collar.rotation.z = Math.PI * 0.92;
-  collar.rotation.x = 0.25;
-  collar.position.set(0, 9.35 * s, 2.25 * s);
-  g.add(collar);
-
-  // Golden swastika `卍` badge on center chest
-  const sw1 = new THREE.Mesh(new THREE.BoxGeometry(0.65 * s, 0.14 * s, 0.08 * s), sh.goldBright);
-  sw1.position.set(0, 9.85 * s, 2.9 * s);
-  const sw2 = new THREE.Mesh(new THREE.BoxGeometry(0.14 * s, 0.65 * s, 0.08 * s), sh.goldBright);
-  sw2.position.set(0, 9.85 * s, 2.9 * s);
-  sw1.userData.noGTAO = true;
-  sw2.userData.noGTAO = true;
-  g.add(sw1, sw2);
-
-  // 3. Sculpted Arms & Exact Mudras with Seamless Shoulder/Elbow/Wrist Sphere Joints (ZERO detached cylinder caps!)
-  // Statue faces +Z: statue's RIGHT side is -X (viewer's LEFT), statue's LEFT side is +X (viewer's RIGHT)!
-  const yUp = new THREE.Vector3(0, 1, 0);
-  const addLimbSeg = (pA: THREE.Vector3, pB: THREE.Vector3, rTop: number, rBot: number, mat: THREE.Material) => {
-    const dir = new THREE.Vector3().subVectors(pB, pA);
-    const len = dir.length();
-    const cyl = new THREE.Mesh(new THREE.CylinderGeometry(rBot, rTop, len, 12), mat);
-    cyl.position.lerpVectors(pA, pB, 0.5);
-    cyl.quaternion.setFromUnitVectors(yUp, dir.normalize());
-    cyl.castShadow = cast;
-    g.add(cyl);
-  };
-
-  const addArm = (side: -1 | 1, raised: boolean) => {
-    const pShoulder = new THREE.Vector3(side * 3.65 * s, 9.65 * s, 0.15 * s);
-    const pElbow = raised
-      ? new THREE.Vector3(side * 4.1 * s, 5.55 * s, 0.95 * s)
-      : new THREE.Vector3(side * 3.95 * s, 5.2 * s, 0.85 * s);
-    const pWrist = raised
-      ? new THREE.Vector3(side * 3.15 * s, 8.85 * s, 2.45 * s)
-      : new THREE.Vector3(side * 1.1 * s, 3.55 * s, 2.55 * s);
-
-    // Smooth sphere joints eliminate ALL open cylinder gaps at shoulders, elbows & wrists!
-    const shBall = new THREE.Mesh(new THREE.SphereGeometry(1.18 * s, 12, 10), robeMat);
-    shBall.position.copy(pShoulder);
-    const elBall = new THREE.Mesh(new THREE.SphereGeometry(0.92 * s, 12, 10), robeMat);
-    elBall.position.copy(pElbow);
-    const wrBall = new THREE.Mesh(new THREE.SphereGeometry(0.68 * s, 10, 8), robeMat);
-    wrBall.position.copy(pWrist);
-    g.add(shBall, elBall, wrBall);
-
-    addLimbSeg(pShoulder, pElbow, 1.08 * s, 0.92 * s, robeMat);
-    addLimbSeg(pElbow, pWrist, 0.9 * s, 0.68 * s, robeMat);
-
-    if (raised) {
-      // Raised Vitarka/Abhaya hand palm facing +Z extending cleanly from wrist!
-      const palm = new THREE.Mesh(new THREE.BoxGeometry(1.12 * s, 1.68 * s, 0.4 * s), skinMat);
-      palm.position.set(pWrist.x, pWrist.y + 0.95 * s, pWrist.z + 0.18 * s);
-      const fingers = new THREE.Mesh(new THREE.CapsuleGeometry(0.42 * s, 0.85 * s, 6, 8), skinMat);
-      fingers.position.set(pWrist.x, pWrist.y + 1.95 * s, pWrist.z + 0.2 * s);
-      fingers.scale.set(1.25, 1.0, 0.45);
-      g.add(palm, fingers);
-    } else {
-      // Serene Dhyana hand resting palm-upward cleanly in lap!
-      const hand = new THREE.Mesh(new THREE.BoxGeometry(1.45 * s, 0.34 * s, 0.88 * s), skinMat);
-      hand.position.set(side * 0.55 * s, 3.45 * s, 2.75 * s);
-      g.add(hand);
-    }
-  };
-  addArm(-1, mudra === 'right_raised');
-  addArm(1, mudra === 'left_raised');
-
-  // 4. Neck, Serene Oval Head, Elongated Earlobes, Snail-Curl Hair Crown + Ushnisha + Crimson Urna!
-  const neck = new THREE.Mesh(new THREE.CylinderGeometry(1.12 * s, 1.32 * s, 1.45 * s, 14), skinMat);
-  neck.position.set(0, 12.1 * s, 0.25 * s);
-  g.add(neck);
-
-  const head = new THREE.Mesh(new THREE.SphereGeometry(1.92 * s, 18, 16), skinMat);
-  head.scale.set(0.92, 1.14, 0.98);
-  head.position.set(0, 14.15 * s, 0.35 * s);
-  head.castShadow = cast;
-  g.add(head);
-
-  // Subtle nose bridge, dark meditative brows/eyes & warm crimson Urna jewel
-  const nose = new THREE.Mesh(new THREE.ConeGeometry(0.28 * s, 0.78 * s, 6), skinMat);
-  nose.rotation.x = Math.PI * 0.35;
-  nose.position.set(0, 13.95 * s, 2.22 * s);
-  g.add(nose);
-
-  for (const side of [-1, 1]) {
-    const ear = new THREE.Mesh(new THREE.CapsuleGeometry(0.26 * s, 1.35 * s, 6, 8), skinMat);
-    ear.position.set(side * 1.82 * s, 13.7 * s, 0.25 * s);
-    const brow = new THREE.Mesh(new THREE.BoxGeometry(0.72 * s, 0.1 * s, 0.1 * s), hairMat);
-    brow.position.set(side * 0.62 * s, 14.52 * s, 2.02 * s);
-    brow.rotation.z = side * -0.14;
-    g.add(ear, brow);
-  }
-  if (opts?.urna !== false) {
-    const urna = new THREE.Mesh(new THREE.SphereGeometry(0.18 * s, 10, 8), mats.urnaRed);
-    urna.position.set(0, 14.68 * s, 2.15 * s);
-    urna.userData.noGTAO = true;
-    g.add(urna);
-  }
-
-  // Dark snail-curl hair cap + prominent Buddha Ushnisha topknot
-  const hairCap = new THREE.Mesh(new THREE.SphereGeometry(2.02 * s, 16, 12, 0, Math.PI * 2, 0, Math.PI * 0.56), hairMat);
-  hairCap.scale.set(0.96, 1.06, 1.02);
-  hairCap.position.set(0, 14.42 * s, 0.25 * s);
-  const ushnisha = new THREE.Mesh(new THREE.SphereGeometry(0.96 * s, 14, 10), hairMat);
-  ushnisha.scale.set(1.0, 0.85, 1.0);
-  ushnisha.position.set(0, 16.55 * s, 0.18 * s);
-  g.add(hairCap, ushnisha);
-
-  // Back halo mandorla
-  if (opts?.haloMat) {
-    addFlameMandorla(g, opts.haloMat, mats.goldRidge, 0, 1.0 * s, -2.15 * s, 11.4 * s, 18.8 * s);
-  }
-
-  parent.add(g);
-}
-
-/** Sculpted gilded standing Quan Âm statue (~2.4m tall) for Đại Hùng Bảo Điện side colonnades */
-function addStandingGoldenQuanAm(
-  parent: THREE.Object3D,
-  mats: MinhDucMaterialBank,
-  x: number,
-  floorY: number,
-  z: number,
-  rotY: number
-): void {
-  const g = new THREE.Group();
-  g.position.set(x, floorY, z);
-  g.rotation.y = rotY;
-  // 0.85m gilded stepped square pedestal
-  addMesh(g, new THREE.BoxGeometry(0.84, 0.85, 0.72), mats.goldColumn, 0, 0.425, 0);
-  addMesh(g, new THREE.CylinderGeometry(0.32, 0.24, 0.2, 10), mats.goldRidge, 0, 0.95, 0);
-  // Draped slender 2.2m gilded figure + pointed flame backplate
-  addMesh(g, new THREE.CylinderGeometry(0.18, 0.28, 1.48, 10), mats.jewelGold, 0, 1.78, 0);
-  addMesh(g, new THREE.SphereGeometry(0.22, 10, 8), mats.jewelGold, 0, 2.52, 0, { sx: 1.25, sy: 0.9, sz: 0.78 });
-  addMesh(g, new THREE.SphereGeometry(0.15, 10, 8), mats.jewelGold, 0, 2.84, 0, { sy: 1.15 });
-  addMesh(g, new THREE.ConeGeometry(0.13, 0.26, 8), mats.jewelGold, 0, 3.08, 0);
-  // Flame halo
-  const halo = new THREE.Mesh(new THREE.CylinderGeometry(0.58, 0.58, 0.05, 16), mats.goldRidge);
-  halo.rotation.x = Math.PI / 2;
-  halo.scale.set(0.85, 1, 1.85);
-  halo.position.set(0, 2.15, -0.22);
-  halo.userData.noGTAO = true;
-  g.add(halo);
-  parent.add(g);
-}
-
-/** Sculpted ornate cast-bronze tripod incense burner (`Đỉnh Đồng Tam Túc`) */
+/** Sculpted ornate cast-bronze tripod incense burner (`Đỉnh Đồng Tam Túc` w/ S-scroll dragon ears & Nghê foo-lion lid — `B06`!) */
 function addBronzeTripodUrn(
   parent: THREE.Object3D,
   mats: MinhDucMaterialBank,
+  sh: SharedSanctuaryMats,
   x: number,
   baseY: number,
   z: number,
@@ -447,28 +189,329 @@ function addBronzeTripodUrn(
   const g = new THREE.Group();
   g.position.set(x, baseY, z);
   const m = mats.bronzeIncense;
-  // 3 tripod legs + round cauldron belly + twin dragon handles + pierced lid + Nghê finial
+
+  // Stepped bronze circular plinth + 3 cabriole tripod legs
+  addMesh(g, new THREE.CylinderGeometry(0.42 * scale, 0.46 * scale, 0.08 * scale, 14), m, 0, 0.04 * scale, 0);
   for (let i = 0; i < 3; i++) {
     const a = (i / 3) * Math.PI * 2 + Math.PI / 6;
-    addMesh(g, new THREE.CylinderGeometry(0.06 * scale, 0.05 * scale, 0.42 * scale, 8), m, Math.cos(a) * 0.28 * scale, 0.21 * scale, Math.sin(a) * 0.28 * scale);
+    const lx = Math.cos(a) * 0.27 * scale;
+    const lz = Math.sin(a) * 0.27 * scale;
+    addMesh(g, new THREE.CylinderGeometry(0.068 * scale, 0.048 * scale, 0.42 * scale, 8), m, lx, 0.26 * scale, lz);
+    addMesh(g, new THREE.SphereGeometry(0.08 * scale, 8, 6), m, lx, 0.44 * scale, lz);
   }
-  addMesh(g, new THREE.SphereGeometry(0.42 * scale, 14, 10), m, 0, 0.62 * scale, 0, { sy: 0.82 });
-  addMesh(g, new THREE.CylinderGeometry(0.36 * scale, 0.34 * scale, 0.16 * scale, 14), m, 0, 0.94 * scale, 0);
-  addMesh(g, new THREE.SphereGeometry(0.34 * scale, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.5), m, 0, 1.02 * scale, 0);
-  addMesh(g, new THREE.SphereGeometry(0.11 * scale, 8, 6), m, 0, 1.38 * scale, 0);
+  // Sculpted cauldron belly + gold belly relief band + collared rim
+  addMesh(g, new THREE.SphereGeometry(0.44 * scale, 16, 12), m, 0, 0.68 * scale, 0, { sy: 0.8 });
+  addMesh(g, new THREE.TorusGeometry(0.43 * scale, 0.032 * scale, 6, 16), sh.goldBright, 0, 0.68 * scale, 0, {
+    rx: Math.PI / 2,
+    noGTAO: true
+  });
+  addMesh(g, new THREE.CylinderGeometry(0.37 * scale, 0.34 * scale, 0.18 * scale, 16), m, 0, 0.99 * scale, 0);
+  // Pierced domed lid + crouching `Nghê` (foo-lion) finial on top!
+  addMesh(g, new THREE.SphereGeometry(0.35 * scale, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.52), m, 0, 1.06 * scale, 0);
+  addMesh(g, new THREE.CapsuleGeometry(0.075 * scale, 0.14 * scale, 6, 8), sh.goldBright, 0, 1.48 * scale, 0, { rz: Math.PI / 2 });
+  addMesh(g, new THREE.SphereGeometry(0.085 * scale, 8, 6), sh.goldBright, 0.06 * scale, 1.56 * scale, 0.04 * scale);
+
+  // Twin curved S-scroll cloud/dragon ears (`Tai Mây`)
   for (const s of [-1, 1]) {
-    addMesh(g, new THREE.TorusGeometry(0.14 * scale, 0.032 * scale, 6, 10), m, s * 0.46 * scale, 0.78 * scale, 0);
+    const earCurve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(s * 0.4 * scale, 0.62 * scale, 0),
+      new THREE.Vector3(s * 0.58 * scale, 0.72 * scale, 0),
+      new THREE.Vector3(s * 0.56 * scale, 0.96 * scale, 0),
+      new THREE.Vector3(s * 0.36 * scale, 1.04 * scale, 0)
+    ]);
+    addMesh(g, new THREE.TubeGeometry(earCurve, 10, 0.038 * scale, 6, false), m, 0, 0, 0);
   }
   parent.add(g);
 }
 
+/** Tall baluster cast-bronze temple floor vase (`Lộc Bình Đồng` — `B06`!) */
+function addBronzeLocBinh(
+  parent: THREE.Object3D,
+  mats: MinhDucMaterialBank,
+  sh: SharedSanctuaryMats,
+  x: number,
+  baseY: number,
+  z: number,
+  height = 1.65
+): void {
+  const s = height / 1.65;
+  const pts = [
+    new THREE.Vector2(0.24 * s, 0.0),
+    new THREE.Vector2(0.26 * s, 0.12 * s),
+    new THREE.Vector2(0.18 * s, 0.34 * s),
+    new THREE.Vector2(0.33 * s, 0.86 * s),
+    new THREE.Vector2(0.29 * s, 1.12 * s),
+    new THREE.Vector2(0.13 * s, 1.34 * s),
+    new THREE.Vector2(0.15 * s, 1.52 * s),
+    new THREE.Vector2(0.25 * s, 1.65 * s),
+    new THREE.Vector2(0.2 * s, 1.65 * s)
+  ];
+  addMesh(parent, new THREE.LatheGeometry(pts, 16), mats.bronzeIncense, x, baseY, z);
+  // Golden floral bouquet crowning the vase
+  for (let i = 0; i < 5; i++) {
+    const a = (i / 5) * Math.PI * 2;
+    addMesh(parent, new THREE.SphereGeometry(0.11 * s, 7, 6), sh.goldBright, x + Math.cos(a) * 0.14 * s, baseY + 1.76 * s, z + Math.sin(a) * 0.14 * s, {
+      noGTAO: true
+    });
+  }
+}
+
+/** Suspended hexagonal red-and-gold Vietnamese temple palace lantern (`Đèn Lồng Cung Đình`) */
+function addHangingPalaceLantern(
+  parent: THREE.Object3D,
+  mats: MinhDucMaterialBank,
+  sh: SharedSanctuaryMats,
+  x: number,
+  topY: number,
+  lanternY: number,
+  z: number,
+  scale = 1.0
+): void {
+  const rodH = Math.max(0.4, topY - (lanternY + 0.65 * scale));
+  addMesh(parent, new THREE.CylinderGeometry(0.025, 0.025, rodH, 6), mats.goldRidge, x, lanternY + 0.65 * scale + rodH * 0.5, z, {
+    noGTAO: true
+  });
+  // Top gilded upturned pagoda cap + warm glowing hexagonal body + bottom cap + crimson tassel
+  addMesh(parent, new THREE.ConeGeometry(0.56 * scale, 0.34 * scale, 6), mats.goldRidge, x, lanternY + 0.48 * scale, z, {
+    noGTAO: true
+  });
+  addMesh(parent, new THREE.CylinderGeometry(0.36 * scale, 0.32 * scale, 0.68 * scale, 6), sh.lanternGlow, x, lanternY, z, {
+    noGTAO: true,
+    receive: false
+  });
+  // Vertical crimson corner ribs on lantern cage
+  for (let i = 0; i < 6; i++) {
+    const a = (i / 6) * Math.PI * 2;
+    addMesh(
+      parent,
+      new THREE.CylinderGeometry(0.026 * scale, 0.026 * scale, 0.72 * scale, 5),
+      mats.crimsonBracket,
+      x + Math.cos(a) * 0.36 * scale,
+      lanternY,
+      z + Math.sin(a) * 0.36 * scale,
+      { noGTAO: true }
+    );
+  }
+  addMesh(parent, new THREE.ConeGeometry(0.42 * scale, 0.22 * scale, 6), mats.goldRidge, x, lanternY - 0.44 * scale, z, {
+    rx: Math.PI,
+    noGTAO: true
+  });
+  addMesh(parent, new THREE.CylinderGeometry(0.05 * scale, 0.08 * scale, 0.52 * scale, 6), sh.crimsonSilk, x, lanternY - 0.8 * scale, z, {
+    noGTAO: true
+  });
+}
+
+/**
+ * Openwork 3.2m-Deep Pierced Gilded `Chữ Vạn` Swastika Cross-Beam Apron (`Cửa Võng`, `B04`/`B05`/`B07`!)
+ * Uses sleek horizontal gilded rails + diagonal interlocking filigree lattice bars so light passes cleanly through!
+ */
+function addPiercedSwastikaBeamApron(
+  parent: THREE.Object3D,
+  mats: MinhDucMaterialBank,
+  sh: SharedSanctuaryMats,
+  x: number,
+  yBottom: number,
+  z: number,
+  spanLen: number,
+  height: number,
+  alongZ: boolean,
+  withUpperTransomToY?: number
+): void {
+  const g = new THREE.Group();
+  g.position.set(x, yBottom, z);
+  if (alongZ) g.rotation.y = Math.PI / 2;
+
+  const thickness = 0.24;
+  // Top & bottom molded gilded rails + mid divider rail
+  addMesh(g, new THREE.BoxGeometry(spanLen, 0.26, thickness + 0.12), mats.goldRidge, 0, 0.13, 0);
+  addMesh(g, new THREE.BoxGeometry(spanLen, 0.26, thickness + 0.12), mats.goldRidge, 0, height - 0.13, 0);
+  addMesh(g, new THREE.BoxGeometry(spanLen, 0.12, thickness), sh.goldBright, 0, height * 0.5, 0, { noGTAO: true });
+
+  // Pierced interlocking diagonal `chữ Vạn` lattice bars (openwork — ZERO solid box wall!)
+  const cellW = 1.45;
+  const cells = Math.max(4, Math.round(spanLen / cellW));
+  const step = spanLen / cells;
+  const innerH = height - 0.36;
+  const diagLen = Math.hypot(step * 0.92, innerH * 0.92);
+  const diagAngle = Math.atan2(innerH, step);
+  const diagGeo = new THREE.BoxGeometry(diagLen, 0.14, thickness * 0.72);
+  const hookGeo = new THREE.BoxGeometry(step * 0.52, 0.12, thickness * 0.65);
+
+  for (let i = 0; i < cells; i++) {
+    const cx = -spanLen * 0.5 + (i + 0.5) * step;
+    // Crisscross diagonal filigree struts forming interlocking swastika diamonds (`B04`/`B05`!)
+    addMesh(g, diagGeo, mats.goldColumn, cx, height * 0.5, 0, { rz: diagAngle, noGTAO: true });
+    addMesh(g, diagGeo, mats.goldColumn, cx, height * 0.5, 0, { rz: -diagAngle, noGTAO: true });
+    // Inner `chữ Vạn` horizontal hook ticks at quarter-heights
+    addMesh(g, hookGeo, sh.goldBright, cx, height * 0.26, 0, { noGTAO: true });
+    addMesh(g, hookGeo, sh.goldBright, cx, height * 0.74, 0, { noGTAO: true });
+  }
+
+  // Optional Dark-Bronze Rectangular Mullioned Clerestory Transom Screen rising to `skyCeiling` (`B04`/`B07`!)
+  if (withUpperTransomToY !== undefined && withUpperTransomToY > yBottom + height + 0.5) {
+    const transH = withUpperTransomToY - (yBottom + height);
+    const transBase = height;
+    // Horizontal dark-bronze transom bars (mid + top)
+    addMesh(g, new THREE.BoxGeometry(spanLen, 0.12, 0.14), sh.darkBronze, 0, transBase + transH * 0.5, 0, { noGTAO: true });
+    addMesh(g, new THREE.BoxGeometry(spanLen, 0.16, 0.18), sh.darkBronze, 0, transBase + transH - 0.08, 0, { noGTAO: true });
+    // Vertical dark-bronze rectangular mullions every ~2.4m
+    const vCount = Math.max(6, Math.round(spanLen / 2.4));
+    const vGeo = new THREE.BoxGeometry(0.11, transH, 0.14);
+    for (let v = 0; v <= vCount; v++) {
+      const vx = -spanLen * 0.5 + (v / vCount) * spanLen;
+      addMesh(g, vGeo, sh.darkBronze, vx, transBase + transH * 0.5, 0, { noGTAO: true });
+    }
+  }
+
+  parent.add(g);
+}
+
+/** 5-Panel Mahogany & Gold `CÚNG DƯỜNG TAM BẢO` Offering Table (`Wheel–Lotus–Wheel–Lotus–Wheel`, `B06`!) */
+function addCungDuongAltarTable(
+  parent: THREE.Object3D,
+  mats: MinhDucMaterialBank,
+  sh: SharedSanctuaryMats,
+  colliders: ColliderBox[],
+  x: number,
+  floorY: number,
+  z: number
+): void {
+  const w = 4.6;
+  const h = 1.22;
+  const d = 1.18;
+  // Main mahogany cabinet body + collider (plain mahogany sides/top + crisp 5-panel `mats.altarWood` front face!)
+  addBoxCol(parent, colliders, w, h, d, sh.mahoganyPlain, x, floorY + h * 0.5, z, true);
+  // Projecting molded altar tabletop with upturned `Án Gian` scroll ends + gold rails
+  addMesh(parent, new THREE.BoxGeometry(w + 0.28, 0.09, d + 0.14), sh.mahoganyPlain, x, floorY + h + 0.03, z);
+  addMesh(parent, new THREE.BoxGeometry(w + 0.16, 0.06, d + 0.08), mats.goldRidge, x, floorY + h - 0.04, z);
+  addMesh(parent, new THREE.BoxGeometry(w + 0.06, 0.06, 0.08), sh.goldBright, x, floorY + 0.14, z + d * 0.5 + 0.02, { noGTAO: true });
+  for (const s of [-1, 1]) {
+    addMesh(parent, new THREE.BoxGeometry(0.16, 0.22, d + 0.14), sh.mahoganyPlain, x + s * (w * 0.5 + 0.14), floorY + h + 0.09, z, {
+      rz: s * -0.22
+    });
+  }
+
+  // Crisp 1024×384 5-Panel `CÚNG DƯỜNG TAM BẢO` Painted Front Fascia (`mats.altarWood`, `B06`!)
+  addMesh(parent, new THREE.PlaneGeometry(w - 0.08, h - 0.08), mats.altarWood, x, floorY + h * 0.5, z + d * 0.5 + 0.015);
+
+  // 5 Sculpted 3D Golden-Framed Relief Panels layered cleanly atop the front face: Wheel (0), Lotus (1), Wheel (2), Lotus (3), Wheel (4) (`B06`!)
+  const fz = z + d * 0.5 + 0.032;
+  const py = floorY + 0.48;
+  const panelXs = [-1.72, -0.86, 0.0, 0.86, 1.72];
+  for (let i = 0; i < 5; i++) {
+    const px = x + panelXs[i];
+    // Raised golden square frame molding (4 thin bars)
+    addMesh(parent, new THREE.BoxGeometry(0.7, 0.045, 0.04), sh.goldBright, px, py + 0.34, fz, { noGTAO: true });
+    addMesh(parent, new THREE.BoxGeometry(0.7, 0.045, 0.04), sh.goldBright, px, py - 0.34, fz, { noGTAO: true });
+    addMesh(parent, new THREE.BoxGeometry(0.045, 0.68, 0.04), sh.goldBright, px - 0.33, py, fz, { noGTAO: true });
+    addMesh(parent, new THREE.BoxGeometry(0.045, 0.68, 0.04), sh.goldBright, px + 0.33, py, fz, { noGTAO: true });
+
+    if (i % 2 === 0) {
+      // 8-Spoked Sculpted Gold Dharma Wheel
+      addMesh(parent, new THREE.TorusGeometry(0.21, 0.026, 6, 14), sh.goldBright, px, py, fz + 0.02, { noGTAO: true });
+      for (let sp = 0; sp < 4; sp++) {
+        addMesh(parent, new THREE.BoxGeometry(0.4, 0.026, 0.026), sh.goldBright, px, py, fz + 0.02, {
+          rz: (sp * Math.PI) / 4,
+          noGTAO: true
+        });
+      }
+    } else {
+      // 5-Petal Sculpted Gold Lotus Blossom
+      for (let p = -2; p <= 2; p++) {
+        addMesh(parent, new THREE.ConeGeometry(0.065, 0.26 - Math.abs(p) * 0.03, 5), sh.goldBright, px + p * 0.075, py - 0.01, fz + 0.02, {
+          rz: p * -0.28,
+          sz: 0.35,
+          noGTAO: true
+        });
+      }
+      addMesh(parent, new THREE.BoxGeometry(0.32, 0.04, 0.03), sh.goldBright, px, py - 0.14, fz + 0.02, { noGTAO: true });
+    }
+  }
+}
+
+/** Graceful White-Marble Standing Quan Âm (`1.65m` tall) behind central bronze `đỉnh đồng` (`B06`!) */
+function addAltarMarbleQuanAm(
+  parent: THREE.Object3D,
+  sh: SharedSanctuaryMats,
+  x: number,
+  baseY: number,
+  z: number
+): void {
+  const g = new THREE.Group();
+  g.position.set(x, baseY, z);
+  const wm = sh.whiteMarble;
+  // Lotus base + slender draped porcelain-white robe (`LatheGeometry`)
+  addMesh(g, new THREE.CylinderGeometry(0.24, 0.28, 0.18, 12), wm, 0, 0.09, 0);
+  const robePts = [
+    new THREE.Vector2(0.23, 0.18),
+    new THREE.Vector2(0.21, 0.55),
+    new THREE.Vector2(0.16, 0.92),
+    new THREE.Vector2(0.22, 1.18),
+    new THREE.Vector2(0.11, 1.28)
+  ];
+  addMesh(g, new THREE.LatheGeometry(robePts, 14), wm, 0, 0, 0, { sz: 0.78 });
+  // Head + high chignon + pointed lotus veil hood + subtle folded hands
+  addMesh(g, new THREE.SphereGeometry(0.125, 12, 10), wm, 0, 1.41, 0.02, { sy: 1.12 });
+  addMesh(g, new THREE.ConeGeometry(0.11, 0.24, 10), wm, 0, 1.62, -0.01);
+  addMesh(g, new THREE.SphereGeometry(0.08, 8, 6), wm, 0, 1.02, 0.18, { sx: 1.4, sy: 0.75 });
+  parent.add(g);
+}
+
+/** Illuminated Pink-White Lotus Floor Lamp on Hexagonal Sutra Stand (`Kinh Vu Lan`, `B04`/`B05`!) */
+function addGlowingLotusLamp(
+  parent: THREE.Object3D,
+  sh: SharedSanctuaryMats,
+  x: number,
+  floorY: number,
+  z: number
+): void {
+  addMesh(parent, new THREE.CylinderGeometry(0.36, 0.42, 1.45, 6), sh.lotusLampBase, x, floorY + 0.725, z);
+  addMesh(parent, new THREE.CylinderGeometry(0.4, 0.34, 0.12, 10), sh.emeraldPanel, x, floorY + 1.5, z);
+  for (let i = 0; i < 8; i++) {
+    const a = (i / 8) * Math.PI * 2;
+    addMesh(
+      parent,
+      new THREE.SphereGeometry(0.22, 8, 6),
+      sh.lotusLampPink,
+      x + Math.cos(a) * 0.24,
+      floorY + 1.72,
+      z + Math.sin(a) * 0.24,
+      { ry: -a, rz: 0.38, sx: 0.55, sy: 1.35, sz: 0.9, noGTAO: true, receive: false }
+    );
+  }
+}
+
+/** Compact gilded seated Arhat (`La Hán`) for Tiền Sảnh opposite gallery wall */
+function addCompactGildedArhat(
+  parent: THREE.Object3D,
+  mats: MinhDucMaterialBank,
+  sh: SharedSanctuaryMats,
+  x: number,
+  seatY: number,
+  z: number,
+  rotY: number,
+  raisedSide: -1 | 1
+): void {
+  const g = new THREE.Group();
+  g.position.set(x, seatY, z);
+  g.rotation.y = rotY;
+  const gold = mats.jewelGold;
+  addMesh(g, new THREE.CapsuleGeometry(0.18, 0.65, 6, 10), gold, 0, 0.18, 0.08, { rz: Math.PI / 2, sz: 1.3 });
+  addMesh(g, new THREE.CylinderGeometry(0.24, 0.34, 0.78, 12), gold, 0, 0.62, 0, { sz: 0.78 });
+  addMesh(g, new THREE.SphereGeometry(0.18, 10, 8), gold, 0, 1.18, 0.03, { sy: 1.12 });
+  addMesh(g, new THREE.SphereGeometry(0.19, 10, 8, 0, Math.PI * 2, 0, Math.PI * 0.5), sh.hairDark, 0, 1.21, 0.02);
+  addMesh(g, new THREE.CapsuleGeometry(0.08, 0.34, 5, 6), gold, raisedSide * 0.34, 0.76, 0.16, { rz: raisedSide * -0.42 });
+  addMesh(g, new THREE.CapsuleGeometry(0.08, 0.32, 5, 6), gold, -raisedSide * 0.32, 0.48, 0.18, { rz: raisedSide * 0.55 });
+  parent.add(g);
+}
+
 // =========================================================================
-// 1. WALKABLE `ĐẠI HÙNG BẢO ĐIỆN` INTERIOR (HERO MAIN SANCTUARY!)
+// 1. WALKABLE `ĐẠI HÙNG BẢO ĐIỆN` INTERIOR (HERO MAIN SANCTUARY — `B04`–`B07`!)
 //    X ∈ [-129.0, -80.0] (49m W), Z ∈ [-92.0, -52.0] (40m D),
-//    Floor Y = +4.20m, Painted Sky Ceiling Y = +30.0m (26m H!)
+//    Floor Y = +4.24m, Painted Coffered Sky Ceiling Y = +29.85m (26m H!)
 // =========================================================================
 export function buildDaiHungBaoDienInterior(
-  parent: THREE.Object3D,
+  parent: THREE.Group,
   mats: MinhDucMaterialBank,
   colliders: ColliderBox[]
 ): void {
@@ -487,134 +530,152 @@ export function buildDaiHungBaoDienInterior(
   // 1. Wall-to-Wall Plush Crimson Sanctuary Carpet + Elevated Altar Riser Step (`Z < -81.5`)
   addMesh(parent, new THREE.PlaneGeometry(hallW - 0.6, hallD - 0.6), mats.crimsonCarpet, xMid, floorY, zMid, { rx: -Math.PI / 2 });
   addBoxCol(parent, colliders, hallW - 1.2, 0.36, 10.4, mats.crimsonCarpet, xMid, floorY + 0.18, -86.6, false);
+  addMesh(parent, new THREE.BoxGeometry(hallW - 1.2, 0.08, 0.12), mats.goldRidge, xMid, floorY + 0.34, -81.38);
   // Soft altar perimeter collider keeping visitors cleanly on the worship carpet in front of the 3 giant Buddhas!
   colliders.push({ minX: xMin + 0.4, maxX: xMax - 0.4, minY: floorY, maxY: floorY + 4.0, minZ: zBack, maxZ: -81.4 });
 
   // 2. Back Wall: Colossal Warm Golden Thousand-Buddha Cloud Mural (`muralThousandBuddha`)
   addMesh(parent, new THREE.PlaneGeometry(hallW - 0.8, ceilY - floorY - 0.4), mats.muralThousandBuddha, xMid, (floorY + ceilY) * 0.5, zBack + 0.36);
 
-  // 3. Painted Sunlit Blue Sky-and-Cloud Upper Ceiling (`skyCeiling` at Y = 29.85m!) + Clerestory Grids
+  // 3. Coffered Sunlit Blue Sky-and-Cloud Ceiling (`skyCeiling` at Y = 29.85m) + Subtle White Coffer Grid Ribs (`B04`/`B07`!)
   addMesh(parent, new THREE.PlaneGeometry(hallW - 0.6, hallD - 0.6), mats.skyCeiling, xMid, ceilY - 0.15, zMid, { rx: Math.PI / 2, receive: false });
+  for (let i = 1; i <= 5; i++) {
+    const cx = xMin + (i / 6) * hallW;
+    addMesh(parent, new THREE.BoxGeometry(0.32, 0.24, hallD - 1.0), sh.skyCofferRib, cx, ceilY - 0.28, zMid, { receive: false });
+  }
+  for (let j = 1; j <= 4; j++) {
+    const cz = zBack + (j / 5) * hallD;
+    addMesh(parent, new THREE.BoxGeometry(hallW - 1.0, 0.24, 0.32), sh.skyCofferRib, xMid, ceilY - 0.28, cz, { receive: false });
+  }
 
-  // 4. Massive 26m-Tall 1.6m-Dia Satin Champagne-Gold Nave Columns (`mats.goldColumn`) + Swastika-Lattice Girder Aprons!
+  // 4. 8 Monumental `26m`-Tall Champagne-Gold Nave Columns w/ Stepped Marble Plinths, Carved Lotus Capitals
+  //    AND Iconic `3.2m`-Deep Pierced Gilded `Chữ Vạn` Swastika Beam Aprons + Dark-Bronze Upper Transom Screens (`B04`/`B05`/`B07`!)
   const colXs = [xMid - 9.2, xMid + 9.2]; // Frames Center 21m Phật Thích Ca cleanly!
   const colZs = [-81.5, -72.5, -63.5, -54.5];
   const colH = ceilY - floorY;
-  const colGeo = new THREE.CylinderGeometry(0.8, 0.84, colH, 16);
-  const colBaseGeo = new THREE.CylinderGeometry(1.02, 1.12, 0.65, 16);
-  const colRingGeo = new THREE.TorusGeometry(0.86, 0.11, 8, 18);
+  const colGeo = new THREE.CylinderGeometry(0.8, 0.85, colH, 16);
+  const colPlinthGeo = new THREE.CylinderGeometry(1.06, 1.18, 0.56, 8);
+  const colLotusBaseGeo = new THREE.CylinderGeometry(0.88, 1.08, 0.42, 14);
+  const colCapitalGeo = new THREE.CylinderGeometry(1.22, 0.84, 0.85, 16);
+  const colRingGeo = new THREE.TorusGeometry(0.9, 0.11, 8, 18);
 
   for (const cx of colXs) {
     for (const cz of colZs) {
       addMesh(parent, colGeo, mats.goldColumn, cx, floorY + colH * 0.5, cz);
-      addMesh(parent, colBaseGeo, mats.marbleBalustrade, cx, floorY + 0.32, cz);
-      addMesh(parent, colRingGeo, mats.goldRidge, cx, floorY + 18.6, cz, { rx: Math.PI / 2 });
-      colliders.push({ minX: cx - 0.92, maxX: cx + 0.92, minY: floorY, maxY: floorY + 4.0, minZ: cz - 0.92, maxZ: cz + 0.92 });
+      // Stepped white marble octagonal plinth + upturned carved lotus collar base
+      addMesh(parent, colPlinthGeo, sh.whiteMarble, cx, floorY + 0.28, cz);
+      addMesh(parent, colLotusBaseGeo, mats.goldRidge, cx, floorY + 0.72, cz);
+      addMesh(parent, colRingGeo, sh.goldBright, cx, floorY + 0.96, cz, { rx: Math.PI / 2, noGTAO: true });
+      // Sculpted flared lotus capital meeting the `chữ Vạn` beam apron (`Y = floorY + 18.0..19.2m`)
+      addMesh(parent, colRingGeo, mats.goldRidge, cx, floorY + 17.55, cz, { rx: Math.PI / 2 });
+      addMesh(parent, colCapitalGeo, mats.goldRidge, cx, floorY + 18.05, cz);
+      addMesh(parent, colRingGeo, sh.goldBright, cx, floorY + 21.65, cz, { rx: Math.PI / 2 });
+      colliders.push({ minX: cx - 0.96, maxX: cx + 0.96, minY: floorY, maxY: floorY + 4.0, minZ: cz - 0.96, maxZ: cz + 0.96 });
     }
-    // Longitudinal swastika-lattice gilded girder aprons (`Y = 23.2..26.2m`)
-    addMesh(parent, new THREE.BoxGeometry(0.42, 3.0, hallD - 2.0), mats.goldColumn, cx, floorY + 20.4, zMid);
-    addMesh(parent, new THREE.BoxGeometry(0.48, 0.24, hallD - 2.0), mats.goldRidge, cx, floorY + 18.85, zMid);
-    addMesh(parent, new THREE.BoxGeometry(0.48, 0.24, hallD - 2.0), mats.goldRidge, cx, floorY + 21.95, zMid);
-  }
-  // Transverse gilded ceiling girder aprons across nave width
-  for (const cz of colZs) {
-    addMesh(parent, new THREE.BoxGeometry(hallW - 1.6, 2.8, 0.42), mats.goldColumn, xMid, floorY + 20.4, cz);
-    addMesh(parent, new THREE.BoxGeometry(hallW - 1.6, 0.22, 0.5), mats.goldRidge, xMid, floorY + 18.95, cz);
-  }
-  // Upper bright clerestory skylight bands along East & West walls (`Y = 26.2..29.4m`)
-  for (const side of [-1, 1]) {
-    const wx = side === -1 ? xMin + 0.36 : xMax - 0.36;
-    const rotY = side === -1 ? Math.PI / 2 : -Math.PI / 2;
-    addMesh(parent, new THREE.PlaneGeometry(hallD - 2.0, 2.8), sh.clerestoryGlow, wx, floorY + 23.6, zMid, { ry: rotY, noGTAO: true, receive: false });
+    // Longitudinal `3.2m`-deep pierced gilded `chữ Vạn` swastika apron (`Y = floorY + 18.3..21.5m`)
+    addPiercedSwastikaBeamApron(parent, mats, sh, cx, floorY + 18.3, zMid, hallD - 2.0, 3.2, true);
+
+    // 4 Suspended Ornate Red-and-Gold Temple Palace Lanterns down each side of central nave!
+    for (const lz of [-77.0, -68.0, -59.0]) {
+      addHangingPalaceLantern(parent, mats, sh, cx + (cx < xMid ? 1.65 : -1.65), floorY + 18.3, floorY + 11.4, lz, 1.12);
+    }
   }
 
-  // 5. THE 3 COLOSSAL 21m POLYCHROME SEATED BUDDHAS (`Z = -86.6`, total height `21.0m` above floor!)
-  //    EXACT 2026 ORDER WHEN FACING `-Z` (ALTAR WALL):
-  //    - Viewer's LEFT (`xMid - 15.2 = -119.7`): PHẬT A DI ĐÀ (Crimson robe, RIGHT hand raised!)
-  //    - CENTER (`xMid = -104.5`):             PHẬT THÍCH CA MÂU NI (Burnt saffron robe, Dhyana lap hands!)
-  //    - Viewer's RIGHT (`xMid + 15.2 = -89.3`): PHẬT DƯỢC SƯ (Royal plum robe, LEFT hand raised!)
-  const buddhaSpecs: {
-    x: number;
-    robe: THREE.Material;
-    collar: THREE.Material;
-    mudra: 'dhyana' | 'right_raised' | 'left_raised';
-  }[] = [
-    { x: xMid - 15.2, robe: mats.robeCrimson, collar: sh.goldBright, mudra: 'right_raised' },
-    { x: xMid, robe: mats.robeSaffron, collar: sh.goldBright, mudra: 'dhyana' },
-    { x: xMid + 15.2, robe: mats.robePlum, collar: sh.blueCollar, mudra: 'left_raised' }
-  ];
-
-  const buddhaBaseY = floorY + 0.36;
-  const lotusH = 3.8;
-  for (const b of buddhaSpecs) {
-    // Stepped gilded altar plinth + Ivory-and-Gold 2-tier sculpted Lotus Pedestal (`đài sen`)
-    addMesh(parent, new THREE.CylinderGeometry(6.1, 6.45, 0.7, 24), mats.altarWood, b.x, buddhaBaseY + 0.35, -86.6);
-    addLotusThrone(parent, mats.lotusIvory, mats.goldRidge, b.x, buddhaBaseY + 0.7, -86.6, 5.85, lotusH, 22);
-    // 16.6m sculpted polychrome seated Buddha body -> total top = floorY + 0.36 + 0.7 + 3.8 + 16.6 ≈ 21.4m above floor!
-    addSeatedBuddhaSculpture(parent, mats, sh, b.x, buddhaBaseY + 0.7 + lotusH - 0.15, -86.4, 16.6, b.robe, mats.buddhaSkin, b.mudra, {
-      collarMat: b.collar,
-      haloMat: sh.goldBright
-    });
+  // Transverse `3.2m`-deep pierced gilded `chữ Vạn` swastika aprons across nave width (`Z = -81.5, -72.5, -63.5, -54.5`)
+  // Front-most two beams (`-81.5` & `-72.5`) carry the signature dark-bronze mullioned upper transom rising to `skyCeiling` (`B04`/`B07`!)
+  for (let i = 0; i < colZs.length; i++) {
+    const cz = colZs[i];
+    addPiercedSwastikaBeamApron(
+      parent,
+      mats,
+      sh,
+      xMid,
+      floorY + 18.3,
+      cz,
+      hallW - 1.6,
+      3.2,
+      false,
+      i <= 1 ? ceilY - 0.25 : undefined
+    );
   }
 
-  // 6. MAIN CEREMONIAL ALTAR ENSEMBLE (`CÚNG DƯỜNG TAM BẢO`, centered at `X = -104.5, Z = -79.2..-81.2`)
-  // Mahogany & Gold Offering Table (`3.8m × 1.18m × 1.15m`)
-  addBoxCol(parent, colliders, 3.8, 1.18, 1.15, mats.altarWood, xMid, floorY + 0.59, -79.0, true);
-  addMesh(parent, new THREE.BoxGeometry(3.92, 0.08, 1.24), mats.goldRidge, xMid, floorY + 1.18, -79.0);
-  addMesh(parent, new THREE.PlaneGeometry(3.62, 0.98), mats.signCungDuong, xMid, floorY + 0.62, -78.41);
+  // 5. THE 3 COLOSSAL 21m POLYCHROME SEATED BUDDHAS — DELEGATED TO `MinhDucSculptures.ts` (`B01`–`B03`!)
+  //    EXACT 2026 ORDER WHEN FACING `-Z`:
+  //    - LEFT   (`-119.7`): PHẬT A DI ĐÀ (Crimson brocade, RIGHT hand raised Vitarka/Abhaya)
+  //    - CENTER (`-104.5`): PHẬT THÍCH CA MÂU NI (Saffron brocade, Dhyana meditation)
+  //    - RIGHT  (`-89.3`):  PHẬT DƯỢC SƯ (Royal plum + cerulean chest bib, LEFT hand raised)
+  const buddhaBaseY = floorY + 0.36; // 4.60m (top of altar riser)
+  buildGiantBuddha21m(parent, mats, { x: xMid - 15.2, y: buddhaBaseY, z: -86.4, role: 'adida', robeMat: mats.robeCrimson });
+  buildGiantBuddha21m(parent, mats, { x: xMid, y: buddhaBaseY, z: -86.4, role: 'thichca', robeMat: mats.robeSaffron });
+  buildGiantBuddha21m(parent, mats, { x: xMid + 15.2, y: buddhaBaseY, z: -86.4, role: 'duocsu', robeMat: mats.robePlum });
 
-  // Ornate Cast-Bronze Tripod Incense Burner + Standing White Marble Quan Âm + 3× 2.0m Gilded Seated Buddhas!
-  addBronzeTripodUrn(parent, mats, xMid, floorY + 1.22, -79.05, 0.72);
-  // Standing white marble Quan Âm (`1.85m` tall) behind incense burner
-  addMesh(parent, new THREE.CylinderGeometry(0.18, 0.26, 1.35, 10), sh.whiteMarble, xMid, floorY + 1.9, -79.55);
-  addMesh(parent, new THREE.SphereGeometry(0.15, 10, 8), sh.whiteMarble, xMid, floorY + 2.74, -79.55);
-  addMesh(parent, new THREE.ConeGeometry(0.12, 0.24, 8), sh.whiteMarble, xMid, floorY + 2.98, -79.55);
-  // 3× 2.0m gilded seated secondary Buddhas across upper offering tier (`Z = -80.9`)
+  // 6. MUSEUM-GRADE CEREMONIAL ALTAR ENSEMBLE (`CÚNG DƯỜNG TAM BẢO`, `B06`!)
+  addCungDuongAltarTable(parent, mats, sh, colliders, xMid, floorY, -78.9);
+
+  // Ornate Cast-Bronze Tripod `Đỉnh Đồng` (S-scroll ears + Nghê foo-lion lid!) + Standing White-Marble Quan Âm!
+  addBronzeTripodUrn(parent, mats, sh, xMid, floorY + 1.26, -78.88, 0.74);
+  addAltarMarbleQuanAm(parent, sh, xMid, floorY + 1.26, -79.35);
+
+  // Rear Tiered Mahogany Offering Table (`Z = -80.85`) with 3 Scaled Museum-Grade Gilded Seated Buddhas!
+  addMesh(parent, new THREE.BoxGeometry(8.2, 1.18, 1.12), sh.mahoganyPlain, xMid, floorY + 0.95, -80.85);
+  addMesh(parent, new THREE.BoxGeometry(8.34, 0.07, 1.2), mats.goldRidge, xMid, floorY + 1.54, -80.85);
   for (const ox of [-2.4, 0, 2.4]) {
-    addMesh(parent, new THREE.BoxGeometry(1.75, 1.15, 1.05), mats.altarWood, xMid + ox, floorY + 0.94, -80.9);
-    addLotusThrone(parent, mats.goldRidge, mats.goldColumn, xMid + ox, floorY + 1.52, -80.9, 0.72, 0.42, 12);
-    addSeatedBuddhaSculpture(parent, mats, sh, xMid + ox, floorY + 1.92, -80.9, 1.95, mats.jewelGold, mats.jewelGold, 'dhyana', {
-      haloMat: sh.goldBright,
-      hairMat: sh.hairDark,
-      urna: false
+    const miniG = new THREE.Group();
+    miniG.position.set(xMid + ox, floorY + 1.56, -80.85);
+    miniG.scale.setScalar(0.36);
+    buildTienSanhJewelBuddha(miniG, mats, {
+      x: 0,
+      y: 0,
+      z: 0,
+      rotY: 0,
+      robeMat: mats.jewelGold,
+      accentColor: 0xe4b83b,
+      mudra: ox === 0 ? 'dhyana' : ox < 0 ? 'vitarka_r' : 'vitarka_l'
     });
+    parent.add(miniG);
   }
 
-  // Twin 6-Tier Circular Dark Mahogany Candle Spiral Trees (`X = xMid ± 6.2m, Z = -79.6`) + Tall Bronze Vases (`Lộc Bình`)!
+  // Twin 6-Tier Circular Dark Mahogany Candle Spiral Trees + Baluster Bronze `Lộc Bình` Vases + Glowing Pink Lotus Floor Lamps (`B04`/`B06`!)
   for (const s of [-1, 1]) {
-    const tx = xMid + s * 6.2;
-    const tz = -79.6;
-    addMesh(parent, new THREE.CylinderGeometry(0.1, 0.14, 3.05, 10), mats.altarWood, tx, floorY + 1.52, tz);
-    addMesh(parent, new THREE.CylinderGeometry(0.55, 0.65, 0.16, 12), mats.altarWood, tx, floorY + 0.08, tz);
+    const tx = xMid + s * 6.5;
+    const tz = -79.4;
+    addMesh(parent, new THREE.CylinderGeometry(0.1, 0.14, 3.05, 10), sh.mahoganyPlain, tx, floorY + 1.52, tz);
+    addMesh(parent, new THREE.CylinderGeometry(0.56, 0.66, 0.16, 12), sh.mahoganyPlain, tx, floorY + 0.08, tz);
     for (let t = 0; t < 6; t++) {
       const rad = 0.98 - t * 0.12;
       const ty = floorY + 0.72 + t * 0.42;
-      addMesh(parent, new THREE.CylinderGeometry(rad, rad, 0.05, 14), mats.altarWood, tx, ty, tz);
-      // Warm glowing offering candles around rim
+      addMesh(parent, new THREE.CylinderGeometry(rad, rad, 0.05, 14), sh.mahoganyPlain, tx, ty, tz);
       for (let c = 0; c < 6; c++) {
         const a = (c / 6) * Math.PI * 2 + t * 0.5;
-        addMesh(parent, new THREE.CylinderGeometry(0.032, 0.032, 0.12, 6), sh.warmCandleGlow, tx + Math.cos(a) * (rad - 0.08), ty + 0.08, tz + Math.sin(a) * (rad - 0.08), { noGTAO: true });
+        addMesh(parent, new THREE.CylinderGeometry(0.032, 0.032, 0.12, 6), sh.warmCandleGlow, tx + Math.cos(a) * (rad - 0.08), ty + 0.08, tz + Math.sin(a) * (rad - 0.08), {
+          noGTAO: true
+        });
       }
     }
-    // Tall embossed bronze floor vase (`Lộc Bình Đồng`)
-    addMesh(parent, new THREE.CylinderGeometry(0.24, 0.3, 1.48, 12), mats.bronzeIncense, xMid + s * 4.5, floorY + 0.74, -79.5);
+    // Tall embossed baluster cast-bronze floor vase (`Lộc Bình Đồng`)
+    addBronzeLocBinh(parent, mats, sh, xMid + s * 4.55, floorY, -79.35, 1.72);
+    // Flanking ornate glowing pink-white lotus floor lamps (`Kinh Vu Lan`, `B04`/`B05`!)
+    addGlowingLotusLamp(parent, sh, xMid + s * 11.4, floorY, -78.2);
   }
 
-  // 3 Brocade Prayer Rugs (`Thảm Lễ`) + 4 Round Woven Taupe Kneeling Cushions (`Bồ Đoàn`) + Wooden Fish (`Mõ`) & Standing Bell!
+  // 3 Ornate Bordered Brocade Prayer Rugs (`Thảm Lễ`) + 4 Round Woven Taupe Kneeling Cushions (`Bồ Đoàn`, `B06`!) + Wooden Fish & Bell!
   for (const rx of [xMid - 15.2, xMid, xMid + 15.2]) {
-    addMesh(parent, new THREE.PlaneGeometry(5.2, 3.2), sh.brocadeRug, rx, floorY + 0.025, -75.2, { rx: -Math.PI / 2 });
-    addMesh(parent, new THREE.PlaneGeometry(5.4, 3.4), mats.goldRidge, rx, floorY + 0.018, -75.2, { rx: -Math.PI / 2 });
+    addMesh(parent, new THREE.PlaneGeometry(5.5, 3.45), mats.goldRidge, rx, floorY + 0.018, -75.0, { rx: -Math.PI / 2 });
+    addMesh(parent, new THREE.PlaneGeometry(5.22, 3.18), sh.brocadeRug, rx, floorY + 0.025, -75.0, { rx: -Math.PI / 2 });
   }
-  for (const bx of [-1.65, -0.55, 0.55, 1.65]) {
-    addMesh(parent, new THREE.CylinderGeometry(0.3, 0.32, 0.15, 14), sh.cushionTaupe, xMid + bx, floorY + 0.09, -74.6);
+  for (const bx of [-1.7, -0.58, 0.58, 1.7]) {
+    addMesh(parent, new THREE.CylinderGeometry(0.32, 0.34, 0.15, 14), sh.cushionTaupe, xMid + bx, floorY + 0.09, -74.55);
   }
-  // Ceremonial wooden fish (`Mõ`) & bronze standing bell (`Chuông Gia Trì`) flanking center rug
-  addMesh(parent, new THREE.SphereGeometry(0.32, 12, 10), mats.altarWood, xMid - 3.6, floorY + 0.34, -76.2, { sx: 1.15, sy: 0.9, sz: 1.0 });
-  addMesh(parent, new THREE.CylinderGeometry(0.28, 0.34, 0.55, 14), mats.bronzeIncense, xMid + 3.6, floorY + 0.52, -76.2);
+  // Ceremonial wooden fish (`Mõ`) on crimson cushion & bronze standing bell (`Chuông Gia Trì`)
+  addMesh(parent, new THREE.CylinderGeometry(0.34, 0.38, 0.14, 12), sh.crimsonSilk, xMid - 3.65, floorY + 0.08, -76.2);
+  addMesh(parent, new THREE.SphereGeometry(0.32, 12, 10), sh.mahoganyPlain, xMid - 3.65, floorY + 0.38, -76.2, { sx: 1.15, sy: 0.88, sz: 1.0 });
+  addMesh(parent, new THREE.CylinderGeometry(0.32, 0.36, 0.24, 12), sh.mahoganyPlain, xMid + 3.65, floorY + 0.12, -76.2);
+  addMesh(parent, new THREE.CylinderGeometry(0.28, 0.34, 0.52, 14), mats.bronzeIncense, xMid + 3.65, floorY + 0.5, -76.2);
 
-  // 7. EAST (`X = -80.4`) & WEST (`X = -128.6`) SIDE WALLS:
-  //    - 64 POLYCHROME BAS-RELIEF PANELS (32 East + 32 West in crisp 4-row × 8-bay grid, UV-sliced from `basReliefAtlas`!)
-  //    - CONTINUOUS COLONNADE OF 24 GILDED STANDING QUAN ÂM STATUES (`~2.4m` tall, 12 per wall!)
+  // 7. EAST (`X = -80.36`) & WEST (`X = -128.64`) SIDE WALLS (`B04` & `B05`!):
+  //    - 64 DOUBLE-FRAMED POLYCHROME BAS-RELIEFS (`4×8` grid) separated by slender round gold half-columns!
+  //    - SUNLIT 2×4 MULLIONED CLERESTORY SKYLIGHT WINDOWS (`Y = floorY + 21.8..25.4m`) + lotus transom panels!
+  //    - FLOOR-LEVEL ARCHED GILDED SWASTIKA NICHES behind 24 `buildStandingGoldenQuanAm` STATUES (`12` per wall)!
   const makeAtlasPanelGeo = (w: number, h: number, col: number, row: number): THREE.PlaneGeometry => {
     const geo = new THREE.PlaneGeometry(w, h);
     const uv = geo.attributes.uv as THREE.BufferAttribute;
@@ -625,35 +686,82 @@ export function buildDaiHungBaoDienInterior(
     return geo;
   };
 
+  const wallColGeo = new THREE.CylinderGeometry(0.28, 0.3, colH, 10);
+  const archDiscGeo = new THREE.CylinderGeometry(1.42, 1.42, 0.12, 18, 1, false, 0, Math.PI);
+  const archRimGeo = new THREE.TorusGeometry(1.42, 0.08, 6, 18, Math.PI);
+
   for (const side of [-1, 1]) {
     const wallX = side === -1 ? xMin + 0.36 : xMax - 0.36;
     const faceRot = side === -1 ? Math.PI / 2 : -Math.PI / 2;
-    const inward = -side; // +1 for West wall (-128.6), -1 for East wall (-80.4)
+    const inward = -side; // +1 for West wall (-128.64), -1 for East wall (-80.36)
 
-    // 4-row × 8-bay grid = 32 framed polychrome bas-reliefs per wall (64 total!)
+    // Upper bright warm-sunlit clerestory skylight band (`Y = floorY + 22.0..25.3m`) + 2×4 mullion grid!
+    addMesh(parent, new THREE.PlaneGeometry(hallD - 2.0, 3.2), sh.clerestoryGlow, wallX + inward * 0.02, floorY + 23.6, zMid, {
+      ry: faceRot,
+      noGTAO: true,
+      receive: false
+    });
+    // Horizontal clerestory mullion bars (bottom, mid, top)
+    for (const cy of [floorY + 22.05, floorY + 23.6, floorY + 25.15]) {
+      addMesh(parent, new THREE.BoxGeometry(0.14, 0.1, hallD - 2.0), mats.goldRidge, wallX + inward * 0.1, cy, zMid, { noGTAO: true });
+    }
+
     const bays = 8;
     const bayStep = (hallD - 4.0) / bays; // 4.5m per bay
-    for (let b = 0; b < bays; b++) {
-      const bz = zBack + 2.0 + (b + 0.5) * bayStep;
-      // Engaged wall pilaster between bays
-      addMesh(parent, new THREE.BoxGeometry(0.45, colH, 0.65), mats.goldColumn, wallX + inward * 0.16, floorY + colH * 0.5, zBack + 2.0 + b * bayStep);
+    for (let b = 0; b <= bays; b++) {
+      // Slender round engaged champagne-gold wall half-column separating each bay (`B04`/`B05`!)
+      const colZ = zBack + 2.0 + b * bayStep;
+      addMesh(parent, wallColGeo, mats.goldColumn, wallX + inward * 0.14, floorY + colH * 0.5, colZ);
+      if (b === bays) break;
 
-      for (let r = 0; r < 4; r++) {
-        const py = floorY + 6.2 + r * 3.15;
-        addMesh(parent, new THREE.BoxGeometry(0.14, 2.72, 3.65), mats.goldRidge, wallX + inward * 0.08, py, bz);
-        const panelGeo = makeAtlasPanelGeo(3.42, 2.5, (b + r) % 4, r % 4);
-        addMesh(parent, panelGeo, mats.basReliefAtlas, wallX + inward * 0.17, py, bz, { ry: faceRot });
+      const bz = zBack + 2.0 + (b + 0.5) * bayStep;
+
+      // 3 intermediate vertical clerestory mullions per bay (creating the 4-pane wide skylight grid!)
+      for (const mOff of [-1.05, 0.0, 1.05]) {
+        addMesh(parent, new THREE.BoxGeometry(0.12, 3.1, 0.09), mats.goldRidge, wallX + inward * 0.1, floorY + 23.6, bz + mOff, {
+          noGTAO: true
+        });
       }
+      // Golden lotus transom medallion frieze right under the clerestory window (`Y = floorY + 21.1m`)
+      addMesh(parent, new THREE.BoxGeometry(0.1, 1.25, 3.8), mats.goldWall, wallX + inward * 0.06, floorY + 21.1, bz);
+      addMesh(parent, new THREE.TorusGeometry(0.38, 0.05, 6, 12), mats.goldRidge, wallX + inward * 0.13, floorY + 21.1, bz, {
+        ry: faceRot,
+        noGTAO: true
+      });
+
+      // 4 Rows of Double-Framed Polychrome Bas-Reliefs (`64` total across East & West walls!)
+      for (let r = 0; r < 4; r++) {
+        const py = floorY + 6.45 + r * 3.42;
+        // Dark-bronze outer shadow bevel + bright gold inner bezel
+        addMesh(parent, new THREE.BoxGeometry(0.14, 2.86, 3.74), sh.darkBronze, wallX + inward * 0.06, py, bz);
+        addMesh(parent, new THREE.BoxGeometry(0.16, 2.68, 3.56), mats.goldRidge, wallX + inward * 0.09, py, bz);
+        const panelGeo = makeAtlasPanelGeo(3.4, 2.5, (b + r) % 4, r % 4);
+        addMesh(parent, panelGeo, mats.basReliefAtlas, wallX + inward * 0.185, py, bz, { ry: faceRot });
+      }
+
+      // Ground-level Semicircular Arched Gilded Swastika-Lattice Niche (`B05`!) behind standing golden Quan Âm!
+      addMesh(parent, archDiscGeo, sh.mahoganyPlain, wallX + inward * 0.08, floorY + 2.75, bz, {
+        rx: Math.PI / 2,
+        ry: side === -1 ? 0 : Math.PI,
+        rz: side === -1 ? -Math.PI / 2 : Math.PI / 2
+      });
+      addMesh(parent, archRimGeo, mats.goldRidge, wallX + inward * 0.16, floorY + 2.75, bz, {
+        ry: faceRot,
+        noGTAO: true
+      });
+      // Crisscross golden swastika bars inside niche arch
+      addMesh(parent, new THREE.BoxGeometry(0.08, 0.12, 2.2), sh.goldBright, wallX + inward * 0.16, floorY + 3.25, bz, { noGTAO: true });
+      addMesh(parent, new THREE.BoxGeometry(0.08, 1.35, 0.12), sh.goldBright, wallX + inward * 0.16, floorY + 3.4, bz, { noGTAO: true });
     }
 
-    // Continuous Ground-Level Colonnade of 12 Gilded Standing Quan Âm Statues per wall (24 total!)
+    // Continuous Ground-Level Colonnade of 12 Museum-Grade Standing Gilded Quan Âm Statues per wall (`24` total — delegated!)
     for (let i = 0; i < 12; i++) {
       const qz = zBack + 3.2 + i * 2.95;
-      addStandingGoldenQuanAm(parent, mats, wallX + inward * 1.15, floorY, qz, faceRot);
+      buildStandingGoldenQuanAm(parent, mats, wallX + inward * 1.18, floorY, qz, faceRot, 2.4);
     }
     colliders.push({
-      minX: wallX + inward * 1.15 - 0.65,
-      maxX: wallX + inward * 1.15 + 0.65,
+      minX: wallX + inward * 1.18 - 0.68,
+      maxX: wallX + inward * 1.18 + 0.68,
       minY: floorY,
       maxY: floorY + 3.6,
       minZ: zBack + 1.5,
@@ -661,15 +769,13 @@ export function buildDaiHungBaoDienInterior(
     });
   }
 
-  // 8. GRAND FRONT VERANDA THRESHOLD (`Z = -52.0`, facing `+Z` into `Sân Trong`!):
-  //    Bright turquoise carpet runner (`#1BCDC7`), twin golden armored `Hộ Pháp` guardians,
-  //    tilted crimson-gold `ĐẠI HÙNG BẢO ĐIỆN` hoành phi, circular Swastika-Lotus wall medallions!
+  // 8. GRAND FRONT VERANDA THRESHOLD (`Z = -52.0`, facing `+Z` into `Sân Trong`):
+  //    Bright turquoise carpet runner, twin gilded `Hộ Pháp` guardians, circular `Ø 2.8m` Swastika-Lotus
+  //    medallions, AND exact `ĐẠI HÙNG BẢO ĐIỆN` hoành phi strictly below porch beam (`Y = floorY + 7.42`)!
   addMesh(parent, new THREE.PlaneGeometry(11.5, 5.2), mats.turquoiseRunner, xMid, floorY + 0.03, zFront + 2.2, { rx: -Math.PI / 2 });
-  // Tilted crimson-gold `ĐẠI HÙNG BẢO ĐIỆN` horizontal plaque cleanly BELOW crimson porch beam (`hallY + 8.6`) -> ZERO clipping!
   addMesh(parent, new THREE.BoxGeometry(7.8, 1.62, 0.22), mats.goldRidge, xMid, floorY + 7.42, zFront + 0.58, { rx: 0.14 });
   addMesh(parent, new THREE.PlaneGeometry(7.45, 1.44), mats.signDaiHungBaoDien, xMid, floorY + 7.4, zFront + 0.71, { rx: 0.14 });
 
-  // Twin Golden Armored `Hộ Pháp` Guardian Statues (`~2.4m` tall) flanking the main entrance!
   for (const s of [-1, 1]) {
     const gx = xMid + s * 6.2;
     const gz = zFront + 1.45;
@@ -677,7 +783,7 @@ export function buildDaiHungBaoDienInterior(
     addMesh(parent, new THREE.CylinderGeometry(0.32, 0.42, 1.65, 10), mats.jewelGold, gx, floorY + 1.72, gz);
     addMesh(parent, new THREE.SphereGeometry(0.24, 10, 8), mats.jewelGold, gx, floorY + 2.75, gz);
     addMesh(parent, new THREE.ConeGeometry(0.18, 0.45, 8), sh.goldBright, gx, floorY + 3.12, gz);
-    // Giant Circular Polychrome Swastika-Lotus Wall Medallions (`Ø 2.8m`) flanking main portal!
+    // Giant Circular Polychrome Swastika-Lotus Wall Medallions (`Ø 2.9m`) flanking main portal!
     addMesh(parent, new THREE.CylinderGeometry(1.45, 1.45, 0.14, 24), mats.goldRidge, xMid + s * 9.8, floorY + 4.4, zFront + 0.35, { rx: Math.PI / 2 });
     addMesh(parent, new THREE.CylinderGeometry(1.22, 1.22, 0.18, 24), mats.crimsonBracket, xMid + s * 9.8, floorY + 4.4, zFront + 0.37, { rx: Math.PI / 2 });
     addMesh(parent, new THREE.BoxGeometry(1.3, 0.22, 0.22), sh.goldBright, xMid + s * 9.8, floorY + 4.4, zFront + 0.42);
@@ -685,20 +791,20 @@ export function buildDaiHungBaoDienInterior(
   }
 
   // 9. Warm Monumental Sanctuary Illumination (2 high-efficiency PointLights -> golden radiance at 60 FPS!)
-  const lHero = new THREE.PointLight(0xffe9b5, 420, 75, 1.35);
+  const lHero = new THREE.PointLight(0xffe9b5, 440, 76, 1.35);
   lHero.position.set(xMid, floorY + 18.5, -76.5);
-  const lNave = new THREE.PointLight(0xfff5e2, 260, 62, 1.4);
+  const lNave = new THREE.PointLight(0xfff5e2, 270, 64, 1.4);
   lNave.position.set(xMid, floorY + 14.5, -62.5);
   parent.add(lHero, lNave);
 }
 
 // =========================================================================
 // 2. WALKABLE `TIỀN SẢNH` INTERIOR — HALL OF 7 JEWEL-TONED METALLIC BUDDHAS
-//    X ∈ [-145.0, -64.0] (81m W), Z ∈ [-10.0, +7.5] (17.5m D), Floor Y = +4.20m
-//    Features 7 Jewel-Toned Seated Buddhas + Gilded 18 La Hán + Coffered Dragon-Lotus Ceiling!
+//    X ∈ [-145.0, -64.0] (81m W), Z ∈ [-10.0, +7.5] (17.5m D), Floor Y = +4.24m
+//    Coffered Dragon-Lotus Ceiling (`C05`), End-Wall Zen Poems (`C06`), 7 Sculpted Jewel Buddhas!
 // =========================================================================
 export function buildTienSanhInterior(
-  parent: THREE.Object3D,
+  parent: THREE.Group,
   mats: MinhDucMaterialBank,
   colliders: ColliderBox[]
 ): void {
@@ -709,241 +815,181 @@ export function buildTienSanhInterior(
   const zBack = -10.0;
   const zFront = 7.5;
   const zMid = (zBack + zFront) * 0.5; // -1.25
-  const floorY = 4.24; // +4cm above 4.20 slab -> ZERO Z-fighting!
+  const floorY = 4.24; // +4cm strictly above 4.20 slab -> ZERO Z-fighting!
   const ceilY = 13.4;
   const w = xMax - xMin; // 81.0m
   const d = zFront - zBack; // 17.5m
 
-  // 1. Wall-to-Wall Plush Crimson Carpet + Dazzling Coffered Cobalt/Gold/Turquoise Dragon-Lotus Ceiling!
+  // 1. Wall-to-Wall Plush Crimson Carpet + Dazzling Coffered Dragon-Lotus Ceiling (`C05`!)
   addMesh(parent, new THREE.PlaneGeometry(w - 0.6, d - 0.6), mats.crimsonCarpet, xMid, floorY, zMid, { rx: -Math.PI / 2 });
   addMesh(parent, new THREE.PlaneGeometry(w - 0.6, d - 0.6), mats.tienSanhCeiling, xMid, ceilY, zMid, { rx: Math.PI / 2, receive: false });
 
-  // Coffered golden transverse ceiling beams dividing the 81m gallery into rhythmic bays
+  // Deep Ornate Crimson-and-Gold Coffered Ceiling Beams w/ Gold Bead Borders + Turquoise Cornice Trim (`C05`/`C06`!)
   for (let bx = xMin + 6.5; bx <= xMax - 6.5; bx += 9.5) {
-    addMesh(parent, new THREE.BoxGeometry(0.65, 0.72, d - 0.8), mats.goldColumn, bx, ceilY - 0.36, zMid);
+    addMesh(parent, new THREE.BoxGeometry(0.68, 0.78, d - 0.8), mats.goldColumn, bx, ceilY - 0.4, zMid);
+    addMesh(parent, new THREE.BoxGeometry(0.76, 0.14, d - 0.8), mats.crimsonBracket, bx, ceilY - 0.78, zMid);
+    addMesh(parent, new THREE.BoxGeometry(0.78, 0.08, d - 0.8), sh.goldBright, bx, ceilY - 0.86, zMid, { noGTAO: true });
+    // Hang alternating red-and-gold palace lanterns down the gallery centerline (`Y = floorY + 7.2m`)
+    addHangingPalaceLantern(parent, mats, sh, bx, ceilY - 0.86, floorY + 6.85, zMid + 0.55, 0.82);
   }
-  // Upper bright clerestory strip glazing along front & rear walls (`Y = 11.2..13.0m`)
-  addMesh(parent, new THREE.PlaneGeometry(w - 4.0, 1.8), sh.clerestoryGlow, xMid, ceilY - 1.2, zBack + 0.35, { noGTAO: true, receive: false });
-  addMesh(parent, new THREE.PlaneGeometry(w - 4.0, 1.8), sh.clerestoryGlow, xMid, ceilY - 1.2, zFront - 0.35, { ry: Math.PI, noGTAO: true, receive: false });
+  // Longitudinal coffer purlins dividing ceiling into crisp bays
+  for (const lz of [zMid - 4.4, zMid + 4.4]) {
+    addMesh(parent, new THREE.BoxGeometry(w - 1.2, 0.54, 0.48), mats.goldColumn, xMid, ceilY - 0.28, lz);
+    addMesh(parent, new THREE.BoxGeometry(w - 1.2, 0.1, 0.56), mats.crimsonBracket, xMid, ceilY - 0.56, lz);
+  }
 
-  // 2. THE 7 GIANT JEWEL-TONED METALLIC SEATED BUDDHAS (`vnn2026_12.jpg`, `dantri2026_05.jpg`!)
-  //    Aligned majestically along Z = -6.4 facing +Z (leaving generous wide aisle Z ∈ [-3.2, +4.2] & wide end portals into Sân Trong!)
-  const jewelSpecs: { x: number; mat: THREE.Material; mudra: 'dhyana' | 'right_raised' | 'left_raised' }[] = [
-    { x: xMid - 27.0, mat: mats.jewelTeal, mudra: 'right_raised' },     // Sapphire-Teal (#125368)
-    { x: xMid - 18.0, mat: mats.jewelGold, mudra: 'dhyana' },           // Antique Gold (#A67C28)
-    { x: xMid - 9.0, mat: mats.jewelViolet, mudra: 'left_raised' },     // Royal Violet (#575CAB)
-    { x: xMid, mat: sh.plumBronze, mudra: 'dhyana' },                   // Plum-Bronze (#6D404A)
-    { x: xMid + 9.0, mat: mats.jewelEmerald, mudra: 'right_raised' },   // Emerald-Green (#637540)
-    { x: xMid + 18.0, mat: mats.jewelCopper, mudra: 'dhyana' },         // Copper-Red (#C8533E)
-    { x: xMid + 27.0, mat: sh.darkBronze, mudra: 'left_raised' }        // Dark Bronze (#4F3828)
+  // Turquoise-Mullioned Sunlit Clerestory Glazing strictly proud of inner rear (`-9.64`) & front (`+5.54`) gallery walls (`C06`!)
+  for (const [cz, rotY] of [
+    [-9.56, 0],
+    [5.46, Math.PI]
+  ] as [number, number][]) {
+    addMesh(parent, new THREE.PlaneGeometry(w - 4.0, 1.85), sh.clerestoryGlow, xMid, ceilY - 1.18, cz, {
+      ry: rotY,
+      noGTAO: true,
+      receive: false
+    });
+    const inZ = cz < zMid ? cz + 0.06 : cz - 0.06;
+    for (const my of [ceilY - 2.1, ceilY - 1.18, ceilY - 0.28]) {
+      addMesh(parent, new THREE.BoxGeometry(w - 4.0, 0.09, 0.1), sh.turqMullion, xMid, my, inZ, { noGTAO: true });
+    }
+    for (let mx = xMin + 3.0; mx <= xMax - 3.0; mx += 2.2) {
+      addMesh(parent, new THREE.BoxGeometry(0.08, 1.85, 0.1), sh.turqMullion, mx, ceilY - 1.18, inZ, { noGTAO: true });
+    }
+  }
+
+  // East & West End Walls (`X = -144.65` & `X = -64.35`, `C06`!):
+  // 3 Framed Dark-Mahogany Zen Poem Plaques + 3 Upper Gilded Triptych Relief Panels + Pierced Lotus Portal Arches!
+  for (const side of [-1, 1]) {
+    const wx = side === -1 ? xMin + 0.36 : xMax - 0.36;
+    const rotY = side === -1 ? Math.PI / 2 : -Math.PI / 2;
+    const inward = -side;
+    const panelZs = [zMid - 5.2, zMid, zMid + 5.2];
+    for (const pz of panelZs) {
+      // Zen Poem Plaque (`Y = floorY + 4.35m`)
+      addMesh(parent, new THREE.BoxGeometry(0.14, 1.38, 3.85), mats.goldRidge, wx + inward * 0.08, floorY + 4.35, pz);
+      addMesh(parent, new THREE.PlaneGeometry(3.62, 1.18), sh.zenPoemBoard, wx + inward * 0.17, floorY + 4.35, pz, { ry: rotY });
+      // Upper Gilded Framed Triptych Relief Panel (`Y = floorY + 6.75m`)
+      addMesh(parent, new THREE.BoxGeometry(0.16, 2.45, 3.85), mats.goldRidge, wx + inward * 0.08, floorY + 6.75, pz);
+      addMesh(parent, new THREE.PlaneGeometry(3.55, 2.18), mats.basReliefAtlas, wx + inward * 0.18, floorY + 6.75, pz, { ry: rotY });
+      // Lower Semicircular Arched Pierced Lotus Wall Portal Trim (`Y = floorY + 1.8m`)
+      addMesh(parent, new THREE.TorusGeometry(1.55, 0.12, 6, 18, Math.PI), mats.goldRidge, wx + inward * 0.12, floorY + 1.9, pz, {
+        ry: rotY,
+        noGTAO: true
+      });
+    }
+    // Dividing full-height gold engaged columns between end-wall triptych bays
+    for (const cz of [zMid - 2.6, zMid + 2.6]) {
+      addMesh(parent, new THREE.CylinderGeometry(0.32, 0.36, ceilY - floorY, 10), mats.goldColumn, wx + inward * 0.22, floorY + (ceilY - floorY) * 0.5, cz);
+    }
+  }
+
+  // 2. THE 7 GIANT JEWEL-TONED METALLIC SEATED BUDDHAS — DELEGATED TO `MinhDucSculptures.ts` (`C01`–`C04`!)
+  //    Aligned majestically along Z = -6.4 facing +Z (leaving generous wide aisle Z ∈ [-3.2, +4.2] & portals!)
+  const jewelSpecs: {
+    x: number;
+    mat: THREE.Material;
+    accentColor: number;
+    mudra: 'dhyana' | 'vitarka_r' | 'vitarka_l' | 'abhaya';
+  }[] = [
+    { x: xMid - 27.0, mat: mats.jewelTeal, accentColor: 0x166d87, mudra: 'vitarka_r' },
+    { x: xMid - 18.0, mat: mats.jewelGold, accentColor: 0xd9a82b, mudra: 'dhyana' },
+    { x: xMid - 9.0, mat: mats.jewelViolet, accentColor: 0x6267be, mudra: 'vitarka_l' },
+    { x: xMid, mat: sh.plumBronze, accentColor: 0x824c58, mudra: 'dhyana' },
+    { x: xMid + 9.0, mat: mats.jewelEmerald, accentColor: 0x6f8746, mudra: 'abhaya' },
+    { x: xMid + 18.0, mat: mats.jewelCopper, accentColor: 0xd45b42, mudra: 'dhyana' },
+    { x: xMid + 27.0, mat: sh.darkBronze, accentColor: 0x614431, mudra: 'vitarka_l' }
   ];
 
   for (const j of jewelSpecs) {
     const jz = -6.4;
-    // Cylindrical golden drum pedestal (1.4m H) + matching 3-tier jewel metallic lotus throne (1.0m H) + 3.8m seated Buddha!
-    addMesh(parent, new THREE.CylinderGeometry(1.18, 1.24, 1.38, 16), mats.goldColumn, j.x, floorY + 0.69, jz);
-    addLotusThrone(parent, j.mat, mats.goldRidge, j.x, floorY + 1.38, jz, 1.72, 1.05, 16);
-    addSeatedBuddhaSculpture(parent, mats, sh, j.x, floorY + 2.4, jz, 3.85, j.mat, mats.jewelGold, j.mudra, {
-      collarMat: sh.goldBright,
-      haloMat: j.mat,
-      hairMat: sh.hairDark
+    buildTienSanhJewelBuddha(parent, mats, {
+      x: j.x,
+      y: floorY,
+      z: jz,
+      rotY: 0,
+      robeMat: j.mat,
+      accentColor: j.accentColor,
+      mudra: j.mudra
     });
-    // White marble + Emerald-Green Dharma-Wheel offering stand (`dantri2026_05.jpg`!) + red brocade prayer rug!
-    addBoxCol(parent, colliders, 1.48, 1.08, 0.72, sh.whiteMarble, j.x, floorY + 0.54, jz + 2.15, true);
-    addMesh(parent, new THREE.PlaneGeometry(1.22, 0.84), sh.emeraldPanel, j.x, floorY + 0.54, jz + 2.52);
+    // White marble + Emerald-Green Dharma-Wheel offering stand + bordered crimson brocade prayer rug!
+    addBoxCol(parent, colliders, 1.52, 1.08, 0.72, sh.whiteMarble, j.x, floorY + 0.54, jz + 2.15, true);
+    addMesh(parent, new THREE.BoxGeometry(1.6, 0.06, 0.78), mats.goldRidge, j.x, floorY + 1.09, jz + 2.15);
+    addMesh(parent, new THREE.PlaneGeometry(1.24, 0.84), sh.emeraldPanel, j.x, floorY + 0.54, jz + 2.52);
     addMesh(parent, new THREE.TorusGeometry(0.24, 0.032, 6, 12), sh.goldBright, j.x, floorY + 0.54, jz + 2.55, { noGTAO: true });
-    addMesh(parent, new THREE.PlaneGeometry(2.4, 1.55), sh.brocadeRug, j.x, floorY + 0.025, jz + 3.85, { rx: -Math.PI / 2 });
-    colliders.push({ minX: j.x - 1.7, maxX: j.x + 1.7, minY: floorY, maxY: floorY + 4.0, minZ: jz - 1.7, maxZ: jz + 1.7 });
+    addMesh(parent, new THREE.PlaneGeometry(2.56, 1.7), mats.goldRidge, j.x, floorY + 0.018, jz + 3.85, { rx: -Math.PI / 2 });
+    addMesh(parent, new THREE.PlaneGeometry(2.38, 1.54), sh.brocadeRug, j.x, floorY + 0.025, jz + 3.85, { rx: -Math.PI / 2 });
+    colliders.push({ minX: j.x - 1.72, maxX: j.x + 1.72, minY: floorY, maxY: floorY + 4.5, minZ: jz - 1.72, maxZ: jz + 1.72 });
   }
 
-  // 3. OPPOSITE WALL (`Z = +4.4`, between wide open arched carved mahogany doors!): Gilded Seated `18 La Hán` + Golden Parasols (`Lọng Vàng`)!
+  // 3. OPPOSITE WALL (`Z = +4.6`, between open arched doorways): Gilded Seated `18 La Hán` + Golden Parasols (`Lọng Vàng`)!
   const arhatXs = [-136, -129, -121, -113, -96, -88, -80, -73];
   for (let i = 0; i < arhatXs.length; i++) {
     const ax = arhatXs[i];
     const az = 4.6;
-    // Sculpted dark rock plinth + gilded seated Arhat + golden ceremonial parasol (`Lọng Vàng`)
     addMesh(parent, new THREE.DodecahedronGeometry(0.68, 0), sh.rockDark, ax, floorY + 0.45, az, { sx: 1.2, sy: 0.72, sz: 0.95 });
-    addSeatedBuddhaSculpture(parent, mats, sh, ax, floorY + 0.88, az, 1.55, mats.jewelGold, mats.jewelGold, i % 2 === 0 ? 'right_raised' : 'left_raised', {
-      rotY: Math.PI,
-      urna: false
-    });
-    // Golden ceremonial parasol beside every second Arhat
+    addCompactGildedArhat(parent, mats, sh, ax, floorY + 0.88, az, Math.PI, i % 2 === 0 ? -1 : 1);
     if (i % 2 === 0) {
-      addMesh(parent, new THREE.CylinderGeometry(0.035, 0.04, 3.1, 8), mats.altarWood, ax + 1.25, floorY + 1.55, az);
+      addMesh(parent, new THREE.CylinderGeometry(0.035, 0.04, 3.1, 8), sh.mahoganyPlain, ax + 1.25, floorY + 1.55, az);
       addMesh(parent, new THREE.ConeGeometry(0.62, 0.34, 12), sh.goldBright, ax + 1.25, floorY + 3.12, az);
     }
     colliders.push({ minX: ax - 0.75, maxX: ax + 0.75, minY: floorY, maxY: floorY + 2.5, minZ: az - 0.75, maxZ: az + 0.75 });
   }
 
   // 4. Warm Gallery Lighting (2 efficient PointLights covering the full 81m Tiền Sảnh!)
-  const lt1 = new THREE.PointLight(0xfff0cc, 210, 52, 1.4);
+  const lt1 = new THREE.PointLight(0xfff0cc, 220, 54, 1.4);
   lt1.position.set(xMid - 18.0, floorY + 7.2, zMid);
-  const lt2 = new THREE.PointLight(0xfff0cc, 210, 52, 1.4);
+  const lt2 = new THREE.PointLight(0xfff0cc, 220, 54, 1.4);
   lt2.position.set(xMid + 18.0, floorY + 7.2, zMid);
   parent.add(lt1, lt2);
 }
 
 // =========================================================================
-// 3. 5 COLOSSAL POLYCHROME FRONT TERRACE STATUES (`Sân Chính Điện`, Z = +26.2, Y = +3.50)
-//    Exact 2026 Order (L → R, `dantri2026_04.jpg`):
-//    1. Armored Guardian (`Hộ Pháp`)
-//    2. `Văn Thù Bồ Tát` riding Blue-Gold Lion (`Sư Tử`)
-//    3. CENTER: 18-Armed `Phật Bà Chuẩn Đề` (radiating golden arms fan + crimson-gold halo!)
-//    4. `Phổ Hiền Bồ Tát` riding White 6-Tusk Elephant (`Bạch Tượng`)
-//    5. Armored Guardian (`Hộ Pháp`)
+// 3. 5 COLOSSAL POLYCHROME FRONT TERRACE STATUES (`Sân Chính Điện`)
+//    Delegated to `MinhDucSculptures.buildFiveFrontTerraceStatues` (`E01`–`E06`)
+//    with matching `±2.1m` plinth colliders at `cx + [-34, -17, 0, +17, +34]`!
 // =========================================================================
 export function buildFrontTerraceFiveStatues(
-  parent: THREE.Object3D,
+  parent: THREE.Group,
   mats: MinhDucMaterialBank,
   colliders: ColliderBox[],
   centerX: number,
   terraceY: number,
   zPos: number
 ): void {
-  const sh = getShared();
-  const offsets = [-21.0, -10.8, 0.0, 10.8, 21.0];
-
-  offsets.forEach((ox, idx) => {
+  buildFiveFrontTerraceStatues(parent, mats, centerX, terraceY, zPos);
+  for (const ox of [-34, -17, 0, 17, 34]) {
     const sx = centerX + ox;
-    // Octagonal stone lotus plinth (`Y = terraceY → terraceY + 1.15m`)
-    addMesh(parent, new THREE.CylinderGeometry(1.75, 2.0, 1.1, 8), mats.marbleBalustrade, sx, terraceY + 0.55, zPos, { cast: true });
-    addLotusThrone(parent, mats.lotusIvory, mats.goldRidge, sx, terraceY + 1.1, zPos, 1.48, 0.58, 14);
-    colliders.push({ minX: sx - 2.0, maxX: sx + 2.0, minY: terraceY, maxY: terraceY + 5.0, minZ: zPos - 2.0, maxZ: zPos + 2.0 });
-
-    if (idx === 2) {
-      // CENTER: 18-Armed `Phật Bà Chuẩn Đề` (Crimson robe + radiant 18-arm fan + tall golden crown!)
-      addSeatedBuddhaSculpture(parent, mats, sh, sx, terraceY + 1.65, zPos, 3.35, mats.robeCrimson, mats.buddhaSkin, 'dhyana', {
-        collarMat: sh.goldBright,
-        haloMat: sh.goldBright
-      });
-      // Radiating fan of 16 additional sculpted golden arms (`18` total arms!)
-      const armGeo = new THREE.CapsuleGeometry(0.11, 1.35, 5, 6);
-      for (const side of [-1, 1]) {
-        for (let a = 0; a < 8; a++) {
-          const ang = -0.35 + (a / 7) * 1.95;
-          addMesh(parent, armGeo, sh.goldBright, sx + side * (0.95 + Math.cos(ang) * 0.72), terraceY + 3.45 + Math.sin(ang) * 1.05, zPos - 0.15, {
-            rz: side * (ang - Math.PI * 0.5),
-            noGTAO: true
-          });
-        }
-      }
-      // Tall pointed golden Bodhisattva crown
-      addMesh(parent, new THREE.ConeGeometry(0.32, 0.85, 8), sh.goldBright, sx, terraceY + 5.38, zPos + 0.06);
-    } else if (idx === 1) {
-      // MID-LEFT: `Văn Thù Bồ Tát` riding Blue-Gold Lion (`Sư Tử`)
-      addMesh(parent, new THREE.CapsuleGeometry(0.75, 1.45, 8, 12), sh.lionBlueGold, sx, terraceY + 2.05, zPos + 0.1, { rx: Math.PI / 2, cast: true });
-      addMesh(parent, new THREE.SphereGeometry(0.76, 10, 8), sh.lionBlueGold, sx, terraceY + 2.55, zPos + 1.05);
-      addMesh(parent, new THREE.TorusGeometry(0.68, 0.24, 6, 12), sh.goldBright, sx, terraceY + 2.55, zPos + 0.82); // Golden mane
-      addSeatedBuddhaSculpture(parent, mats, sh, sx, terraceY + 2.65, zPos - 0.05, 2.35, mats.jewelEmerald, mats.buddhaSkin, 'right_raised', {
-        haloMat: sh.goldBright
-      });
-    } else if (idx === 3) {
-      // MID-RIGHT: `Phổ Hiền Bồ Tát` riding White 6-Tusk Elephant (`Bạch Tượng`)
-      addMesh(parent, new THREE.CapsuleGeometry(0.82, 1.55, 8, 12), sh.elephantWhite, sx, terraceY + 2.1, zPos + 0.05, { rx: Math.PI / 2, cast: true });
-      addMesh(parent, new THREE.SphereGeometry(0.72, 10, 8), sh.elephantWhite, sx, terraceY + 2.45, zPos + 1.12);
-      // Elephant trunk + twin white tusks + flanking ears
-      addMesh(parent, new THREE.CylinderGeometry(0.24, 0.14, 1.25, 8), sh.elephantWhite, sx, terraceY + 1.85, zPos + 1.65, { rx: -0.25 });
-      for (const s of [-1, 1]) {
-        addMesh(parent, new THREE.ConeGeometry(0.08, 0.72, 6), sh.goldBright, sx + s * 0.34, terraceY + 2.12, zPos + 1.72, { rx: 0.95 });
-      }
-      addSeatedBuddhaSculpture(parent, mats, sh, sx, terraceY + 2.75, zPos - 0.05, 2.35, mats.jewelTeal, mats.buddhaSkin, 'left_raised', {
-        haloMat: sh.goldBright
-      });
-    } else {
-      // OUTER LEFT & RIGHT: Armored Dharma Guardians (`Hộ Pháp`)
-      addMesh(parent, new THREE.CylinderGeometry(0.62, 0.85, 2.25, 12), sh.guardianArmor, sx, terraceY + 2.75, zPos, { cast: true });
-      addMesh(parent, new THREE.SphereGeometry(0.72, 10, 8), sh.goldBright, sx, terraceY + 3.65, zPos, { sx: 1.35, sy: 0.75, sz: 0.9 });
-      addMesh(parent, new THREE.SphereGeometry(0.42, 10, 8), mats.buddhaSkin, sx, terraceY + 4.35, zPos);
-      addMesh(parent, new THREE.ConeGeometry(0.38, 0.75, 8), sh.goldBright, sx, terraceY + 4.95, zPos);
-      // Ceremonial golden Dharma weapon/halberd
-      const side = idx === 0 ? -1 : 1;
-      addMesh(parent, new THREE.CylinderGeometry(0.05, 0.05, 3.8, 6), sh.goldBright, sx + side * 0.95, terraceY + 3.45, zPos + 0.35);
-    }
-  });
+    colliders.push({
+      minX: sx - 2.1,
+      maxX: sx + 2.1,
+      minY: terraceY,
+      maxY: terraceY + 5.5,
+      minZ: zPos - 2.1,
+      maxZ: zPos + 2.1
+    });
+  }
 }
 
 // =========================================================================
 // 4. `LONG HOA VIÊN` (`THIÊN MÃ SƠN`) — GOLDEN `PHẬT DI LẶC` + TWIN WINGED `THIÊN MÃ`
-//    Centered at `(-230, -14.0, +48.0)` facing `+Z/+X` toward mountain access road & vista!
-//    Matches `vne2026_all_08.jpg`!
+//    Delegated to `MinhDucSculptures.buildLongHoaVienDiLacGroup` (`F01`–`F04`)
+//    (includes circular apron + frustum pedestal + Di Lặc + twin winged Thiên Mã!)
 // =========================================================================
 export function buildLongHoaVienDiLac(
-  parent: THREE.Object3D,
+  parent: THREE.Group,
   mats: MinhDucMaterialBank,
   colliders: ColliderBox[],
   cx: number,
   baseY: number,
   cz: number
 ): void {
-  const sh = getShared();
-  const g = new THREE.Group();
-  g.position.set(cx, baseY, cz);
-  g.rotation.y = 0.28; // Gently angled ESE facing visitors arriving down the scenic path & river vista!
-
-  // 1. Walkable Circular Stone Apron (`R = 25m`) + Sloped Grey Concrete Frustum Pedestal (`R_bot = 18.5m, R_top = 12.2m, H = 4.4m`)
-  addMesh(g, new THREE.CylinderGeometry(24.5, 25.5, 0.3, 32), mats.plazaGravel, 0, -0.15, 0);
-  addMesh(g, new THREE.CylinderGeometry(12.2, 18.5, 4.4, 32), mats.ashlarPodium, 0, 2.2, 0, { cast: true });
-  addMesh(g, new THREE.CylinderGeometry(12.35, 12.35, 0.24, 32), mats.terracePaver, 0, 4.48, 0);
-  // Giant Curved White Block Letters `THIÊN MÃ SƠN` painted across front frustum slope (`vne2026_all_08.jpg`!)
-  const signArc = new THREE.Mesh(new THREE.CylinderGeometry(15.65, 15.65, 2.6, 24, 1, true, -0.58, 1.16), mats.signThienMaSon);
-  signArc.position.set(0, 2.25, 0.22);
-  signArc.userData.noGTAO = true;
-  g.add(signArc);
-
-  // 2. Gleaming Metallic Gold Laughing Seated `Phật Di Lặc` (`~13.5m` tall atop `Y = 4.6m` pedestal -> apex `+18.1m`!)
-  const dBaseY = 4.6;
-  const gold = mats.jewelGold;
-  // Wide sculpted golden cloud-lotus base & crossed legs + raised left knee!
-  addMesh(g, new THREE.CylinderGeometry(5.6, 6.2, 1.65, 20), gold, 0, dBaseY + 0.82, -0.4, { cast: true });
-  addMesh(g, new THREE.CapsuleGeometry(1.65, 5.8, 10, 14), gold, 0, dBaseY + 2.35, 1.1, { rz: Math.PI / 2, sz: 1.4, cast: true });
-  // Signature joyful round golden belly + broad laughing chest + draped golden robe shoulders
-  addMesh(g, new THREE.SphereGeometry(3.45, 20, 16), gold, 0, dBaseY + 5.1, 0.55, { sx: 1.15, sy: 0.96, sz: 0.95, cast: true });
-  addMesh(g, new THREE.SphereGeometry(3.6, 18, 14), gold, 0, dBaseY + 7.2, -0.35, { sx: 1.24, sy: 0.86, sz: 0.84, cast: true });
-  // Raised left knee (+X side) & golden prayer rosary beads (`chuỗi hạt`) draped across belly and knee!
-  addMesh(g, new THREE.SphereGeometry(1.95, 14, 10), gold, 3.25, dBaseY + 4.35, 2.15, { sx: 0.95, sy: 1.22, sz: 1.15 });
-  for (let b = 0; b < 14; b++) {
-    const a = -1.2 + (b / 13) * 2.4;
-    addMesh(g, new THREE.SphereGeometry(0.24, 8, 6), sh.goldBright, Math.sin(a) * 2.15, dBaseY + 6.95 - Math.cos(a) * 1.65, 3.65);
-  }
-  // Sculpted joyful arms resting on knees
-  addMesh(g, new THREE.CapsuleGeometry(0.95, 3.1, 8, 10), gold, -3.6, dBaseY + 5.6, 0.8, { rz: 0.42, rx: -0.35 });
-  addMesh(g, new THREE.CapsuleGeometry(0.95, 3.1, 8, 10), gold, 3.6, dBaseY + 6.1, 1.2, { rz: -0.32, rx: -0.52 });
-  // Iconic bald shining smiling head + long joyful earlobes + gleaming broad smile!
-  addMesh(g, new THREE.SphereGeometry(1.98, 18, 14), gold, 0, dBaseY + 10.65, 0.25, { sx: 0.96, sy: 1.08, sz: 0.98, cast: true });
-  for (const s of [-1, 1]) {
-    addMesh(g, new THREE.CapsuleGeometry(0.32, 1.45, 6, 8), gold, s * 1.98, dBaseY + 10.15, 0.2);
-  }
-  addMesh(g, new THREE.TorusGeometry(0.58, 0.12, 6, 12, Math.PI), sh.goldBright, 0, dBaseY + 10.05, 2.08, { rz: Math.PI }); // Big laughing smile!
-
-  // 3. Front Golden Tripod Incense Urn + Red-Gold Dharma-Wheel Merit Box (`vne2026_all_08.jpg`!)
-  addBronzeTripodUrn(g, mats, 0.65, dBaseY, 8.6, 1.35);
-  addMesh(g, new THREE.BoxGeometry(1.1, 1.35, 0.82), sh.crimsonSilk, -1.25, dBaseY + 0.68, 8.6);
-  addMesh(g, new THREE.TorusGeometry(0.32, 0.045, 6, 12), sh.goldBright, -1.25, dBaseY + 0.72, 9.04, { noGTAO: true });
-
-  // 4. Twin Rearing Golden Winged Heavenly Horses (`Song Thiên Mã Cánh Vàng`) flanking Left & Right!
-  for (const side of [-1, 1]) {
-    const hx = side * 9.8;
-    const hz = 5.4;
-    const hg = new THREE.Group();
-    hg.position.set(hx, dBaseY, hz);
-    hg.rotation.y = side * -0.45;
-    // Rearing horse body + muscular neck + head + raised front hooves + sweeping feathered golden wings!
-    addMesh(hg, new THREE.CylinderGeometry(0.72, 0.92, 0.5, 10), mats.ashlarPodium, 0, 0.25, 0);
-    addMesh(hg, new THREE.CapsuleGeometry(0.48, 1.45, 8, 10), gold, 0, 1.85, 0, { rx: -0.62, cast: true });
-    addMesh(hg, new THREE.CapsuleGeometry(0.28, 1.05, 8, 8), gold, 0, 2.85, 0.65, { rx: 0.28 });
-    addMesh(hg, new THREE.BoxGeometry(0.36, 0.34, 0.72), gold, 0, 3.45, 1.05, { rx: 0.32 });
-    // Hind legs grounded + forelegs rearing dramatically
-    for (const s of [-1, 1]) {
-      addMesh(hg, new THREE.CylinderGeometry(0.12, 0.09, 1.45, 6), gold, s * 0.28, 0.95, -0.48, { rx: 0.18 });
-      addMesh(hg, new THREE.CylinderGeometry(0.1, 0.08, 1.1, 6), gold, s * 0.28, 2.35, 0.92, { rx: -0.92 });
-      // Sculpted swept golden angel/Pegasus wings!
-      addMesh(hg, new THREE.BoxGeometry(0.12, 1.95, 1.15), sh.goldBright, s * 0.58, 2.95, -0.35, { rz: s * -0.46, rx: -0.38, noGTAO: true });
-      addMesh(hg, new THREE.BoxGeometry(0.08, 1.45, 0.75), sh.goldBright, s * 1.02, 3.65, -0.68, { rz: s * -0.72, rx: -0.48, noGTAO: true });
-    }
-    g.add(hg);
-  }
-
-  // Pedestal collision box
-  colliders.push({ minX: cx - 17.5, maxX: cx + 17.5, minY: baseY, maxY: baseY + 18.0, minZ: cz - 17.5, maxZ: cz + 17.5 });
-  parent.add(g);
+  buildLongHoaVienDiLacGroup(parent, mats, cx, baseY, cz);
+  colliders.push({
+    minX: cx - 17.5,
+    maxX: cx + 17.5,
+    minY: baseY,
+    maxY: baseY + 18.5,
+    minZ: cz - 17.5,
+    maxZ: cz + 17.5
+  });
 }

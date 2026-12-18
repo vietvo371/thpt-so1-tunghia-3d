@@ -11,7 +11,7 @@ import {
 import { CampusBuilder } from './engine/CampusBuilder';
 import { CampusNatureAndLife } from './engine/CampusNatureAndLife';
 import { PlayerInput, StudentController, UniformStyle, ViewMode } from './engine/StudentController';
-import { CinematicTour } from './engine/CinematicTour';
+import { CinematicTour, MinhDucCinematicTour, MinhDucTourSegment } from './engine/CinematicTour';
 import { SchoolAudio } from './engine/SchoolAudio';
 import { WalkableWorld, WorldId } from './engine/WorldTypes';
 import { CAMPUS_QUIZZES, CAMPUS_SPOTS, CampusQuiz, CampusSpot, SpotGroup } from './data/campusData';
@@ -33,7 +33,7 @@ const dprOverride = Number.isFinite(dprParam) && dprParam > 0 ? dprParam : undef
 
 const rawMapParam = (urlParams.get('map') ?? urlParams.get('world') ?? '').toLowerCase();
 const initialWorldId: WorldId =
-  !tourMode && (rawMapParam === 'chuaminhduc' || rawMapParam === 'minhduc') ? 'chuaminhduc' : 'tunghia1';
+  rawMapParam === 'chuaminhduc' || rawMapParam === 'minhduc' ? 'chuaminhduc' : 'tunghia1';
 
 function isCompactViewport(): boolean {
   return (
@@ -231,13 +231,14 @@ async function mountMinhDucWorld(): Promise<void> {
   scene.add(group);
   const mats = createMinhDucMaterials();
   const builder = new MinhDucBuilderCtor(group, mats);
-  builder.build(MINHDUC_SPOTS, WORLD_PROGRESS.chuaminhduc.spots);
+  builder.build(tourMode ? [] : MINHDUC_SPOTS, WORLD_PROGRESS.chuaminhduc.spots);
   mats.setNightGlow(pipeline.nightFactor);
   minhDucRuntime = { group, mats, builder, disposeMaterials: disposeMinhDucMaterials };
   pipeline.setWorldVisuals('chuaminhduc');
   student.setOnBike(false);
   student.setViewMode('third_person');
   student.teleport(MINHDUC_SPAWN.x, MINHDUC_SPAWN.y, MINHDUC_SPAWN.z, MINHDUC_SPAWN.yaw, MINHDUC_SPAWN.pitch);
+  if (tourMode) student.setTourHidden(true);
 }
 
 function getSchoolRuntime(): SchoolWorldRuntime | null {
@@ -1265,12 +1266,60 @@ setCleanHideJoy(false);
 setCleanMode(cleanMode);
 
 // Boot ONLY the active world lazily!
+let minhDucTour: MinhDucCinematicTour | null = null;
+let lastMinhDucTourMood: CampusMood | null = null;
+const minhDucTourProxyPos = new THREE.Vector3(0, 0, 0);
+
+const renderMinhDucSegmentAt = (
+  segment: MinhDucTourSegment,
+  localT: number,
+  worldElapsedSec: number
+) => {
+  if (!minhDucRuntime || !minhDucTour) return;
+  const mood: CampusMood =
+    segment === 'day' ? 'sunny_day' : segment === 'golden' ? 'golden_hour' : 'festival_night';
+  if (lastMinhDucTourMood !== mood) {
+    pipeline.setMood(mood);
+    minhDucRuntime.mats.setNightGlow(pipeline.nightFactor);
+    lastMinhDucTourMood = mood;
+  }
+  minhDucRuntime.builder.update(1 / 30, worldElapsedSec, pipeline.nightFactor, minhDucTourProxyPos);
+  minhDucRuntime.mats.update?.(worldElapsedSec);
+  pipeline.update(worldElapsedSec);
+  minhDucTour.applySegmentToCamera(segment, localT, camera);
+  pipeline.requestShadowUpdate();
+  pipeline.render();
+};
+
+if (tourMode) {
+  student.setTourHidden(true);
+  $('hud').style.display = 'none';
+  $('clean-restore-zone').style.display = 'none';
+}
+
 if (initialWorldId === 'tunghia1') {
   mountSchoolWorld();
   syncHud();
 } else {
   syncHud();
-  void switchWorld('chuaminhduc', true);
+  void switchWorld('chuaminhduc', true).then(() => {
+    if (tourMode && minhDucRuntime) {
+      minhDucTour = new MinhDucCinematicTour();
+      const renderMinhDucTourAt = (tSec: number) => {
+        if (!minhDucTour) return;
+        const clamped = Math.max(0, Math.min(minhDucTour.duration, tSec));
+        const { segment, localT } = minhDucTour.getSegmentForTime(clamped);
+        renderMinhDucSegmentAt(segment, localT, clamped);
+      };
+      (window as unknown as Record<string, unknown>).__tour = {
+        world: 'chuaminhduc',
+        duration: minhDucTour.duration,
+        renderAt: renderMinhDucTourAt,
+        renderSegmentAt: renderMinhDucSegmentAt
+      };
+      renderMinhDucTourAt(0);
+    }
+  });
 }
 
 window.setTimeout(() => {
@@ -1467,6 +1516,13 @@ function animate(now: number) {
   const dt = Math.min(0.05, rawDt);
   lastTime = now;
   elapsed += dt;
+
+  if (tourMode && minhDucTour && minhDucRuntime) {
+    const t = elapsed % minhDucTour.duration;
+    const { segment, localT } = minhDucTour.getSegmentForTime(t);
+    renderMinhDucSegmentAt(segment, localT, t);
+    return;
+  }
 
   if (tourMode && cinematicTour && schoolRuntime) {
     const t = elapsed % cinematicTour.duration;
