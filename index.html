@@ -57,11 +57,11 @@
             <div class="tl-stack">
               <div class="glass-pill school-pill">
                 <div class="school-name">
-                  <span class="lbl-desktop">🏫 THPT SỐ 1 TƯ NGHĨA 3D</span>
-                  <span class="lbl-mobile">🏫 Tư Nghĩa 1</span>
+                  <span id="brand-desktop-name" class="lbl-desktop">🏫 THPT SỐ 1 TƯ NGHĨA 3D</span>
+                  <span id="brand-mobile-name" class="lbl-mobile">🏫 Tư Nghĩa 1</span>
                 </div>
                 <div class="school-sub desktop-only">
-                  366 Nguyễn Huệ · TT. La Hà · <span id="hud-floor">Khuôn viên trường</span>
+                  <span id="brand-addr">366 Nguyễn Huệ · TT. La Hà</span> · <span id="hud-floor">Khuôn viên trường</span>
                 </div>
               </div>
 
@@ -81,32 +81,43 @@
             </div>
           </div>
 
-          <div class="quest-wrap desktop-only">
-            <button
-              id="btn-quest-toggle"
-              class="glass-pill quest-chip"
-              aria-expanded="false"
-              title="Mở / thu gọn nhiệm vụ khám phá trường"
-            >
-              <span>🎒</span>
-              <span class="quest-chip-label">Khám phá</span>
-              <strong id="q-chip-summary">0/8</strong>
-              <span id="q-chip-caret" class="quest-caret">▾</span>
-            </button>
+          <div class="tl-chips-row desktop-only">
+            <div class="quest-wrap">
+              <button
+                id="btn-quest-toggle"
+                class="glass-pill quest-chip"
+                aria-expanded="false"
+                title="Mở / thu gọn nhiệm vụ khám phá"
+              >
+                <span>🎒</span>
+                <span class="quest-chip-label">Khám phá</span>
+                <strong id="q-chip-summary">0/14</strong>
+                <span id="q-chip-caret" class="quest-caret">▾</span>
+              </button>
 
-            <div id="quest-card" class="glass-card quest-card collapsed">
-              <div class="quest-title">🎒 Khám phá THPT Số 1 Tư Nghĩa (12A08 – K43 · 2026)</div>
-              <button id="q-spots" class="q-row">
-                <span id="q-check-spots">☐</span>
-                <span>Check-in 8 góc thật của trường (<strong id="q-count-spots">0/8</strong>)</span>
+              <div id="quest-card" class="glass-card quest-card collapsed">
+                <div id="quest-card-title" class="quest-title">🎒 Khám phá THPT Số 1 Tư Nghĩa (12A08 – K43 · 2026)</div>
+                <button id="q-spots" class="q-row">
+                  <span id="q-check-spots">☐</span>
+                  <span>Check-in 14 góc thật (<strong id="q-count-spots">0/14</strong>)</span>
+                </button>
+                <button id="q-quiz" class="q-row">
+                  <span id="q-check-quiz">☐</span>
+                  <span>Trắc nghiệm kiến thức (<strong id="q-count-quiz">0/5</strong>)</span>
+                </button>
+                <button id="q-photo" class="q-row">
+                  <span id="q-check-photo">☐</span>
+                  <span>Chụp ảnh lưu niệm 3D (<strong id="q-count-photo">0/1</strong>)</span>
+                </button>
+              </div>
+            </div>
+
+            <div class="glass-pill world-switcher-desktop" role="group" aria-label="Chọn địa điểm Quảng Ngãi 3D">
+              <button id="btn-world-tunghia1" class="world-seg-btn active" type="button" title="Trường THPT Số 1 Tư Nghĩa 3D">
+                🏫 Tư Nghĩa 1
               </button>
-              <button id="q-quiz" class="q-row">
-                <span id="q-check-quiz">☐</span>
-                <span>Trắc nghiệm 50 năm trường (<strong id="q-count-quiz">0/5</strong>)</span>
-              </button>
-              <button id="q-photo" class="q-row">
-                <span id="q-check-photo">☐</span>
-                <span>Chụp ảnh lưu niệm 3D (<strong id="q-count-photo">0/1</strong>)</span>
+              <button id="btn-world-chuaminhduc" class="world-seg-btn" type="button" title="Chùa Minh Đức – Núi Thiên Mã 3D">
+                🛕 Chùa Minh Đức
               </button>
             </div>
           </div>
@@ -143,16 +154,16 @@
             <span class="lbl-mobile">Điểm đến</span>
           </button>
 
-          <button id="btn-drum" class="glass-pill act-pill desktop-only" title="Gióng hồi trống trường (T)">
-            <span>🥁</span><span>Trống trường</span>
+          <button id="btn-drum" class="glass-pill act-pill desktop-only" title="Gióng hồi trống trường / chuông chùa (T)">
+            <span id="hud-drum-icon">🥁</span><span id="hud-drum-label">Trống trường</span>
           </button>
 
           <button id="btn-album" class="glass-pill act-pill desktop-only" title="Xem & tải ảnh đã chụp">
             <span>🖼️</span><span>Kỷ yếu (<strong id="hud-photo-count">0</strong>)</span>
           </button>
 
-          <button id="btn-quiz" class="glass-pill act-pill desktop-only" title="Trắc nghiệm 50 năm Tư Nghĩa 1">
-            <span>❓</span><span>Quiz 50 năm</span>
+          <button id="btn-quiz" class="glass-pill act-pill desktop-only" title="Trắc nghiệm kiến thức Quảng Ngãi">
+            <span>❓</span><span id="hud-quiz-label">Quiz 50 năm</span>
           </button>
 
           <button
@@ -194,6 +205,13 @@
           </div>
           <button id="btn-drawer-close" class="drawer-close" aria-label="Đóng menu">✕</button>
         </div>
+        <div class="drawer-world-box" role="group" aria-label="Địa điểm Quảng Ngãi 3D">
+          <div class="drawer-world-title">🌏 Địa điểm Quảng Ngãi 3D</div>
+          <div class="drawer-world-tabs">
+            <button id="m-btn-world-tunghia1" class="drawer-world-btn active" type="button">🏫 Tư Nghĩa 1</button>
+            <button id="m-btn-world-chuaminhduc" class="drawer-world-btn" type="button">🛕 Chùa Minh Đức</button>
+          </div>
+        </div>
         <div class="drawer-grid">
           <button id="m-btn-uniform" class="drawer-item">
             <span id="m-uniform-icon" class="drawer-ico">👔</span>
@@ -201,9 +219,9 @@
             <strong id="m-uniform-val" class="drawer-val">Áo sơ mi</strong>
           </button>
           <button id="m-btn-drum" class="drawer-item">
-            <span class="drawer-ico">🥁</span>
-            <span class="drawer-lbl">Trống trường</span>
-            <strong class="drawer-val">Gióng trống</strong>
+            <span id="m-drum-icon" class="drawer-ico">🥁</span>
+            <span id="m-drum-label" class="drawer-lbl">Trống trường</span>
+            <strong id="m-drum-val" class="drawer-val">Gióng trống</strong>
           </button>
           <button id="m-btn-quality" class="drawer-item">
             <span id="m-quality-icon" class="drawer-ico">🚀</span>
@@ -217,7 +235,7 @@
           </button>
           <button id="m-btn-quiz" class="drawer-item">
             <span class="drawer-ico">❓</span>
-            <span class="drawer-lbl">Quiz 50 năm</span>
+            <span id="m-quiz-label" class="drawer-lbl">Quiz 50 năm</span>
             <strong id="m-quiz-count" class="drawer-val">0/5</strong>
           </button>
           <button id="m-btn-checkin" class="drawer-item">
@@ -278,7 +296,7 @@
             <strong>V</strong> Đổi góc nhìn · <strong>U</strong> Đồng phục · <strong>M</strong> Sơ đồ ·
             <strong>F</strong> Xe đạp · <strong>H</strong> Ẩn UI
           </div>
-          <div class="watermark">
+          <div id="hud-watermark" class="watermark">
             Mô phỏng 3D Thực Tế Trường THPT Số 1 Tư Nghĩa · 366 Đường Nguyễn Huệ, TT. La Hà, Quảng Ngãi
           </div>
         </div>

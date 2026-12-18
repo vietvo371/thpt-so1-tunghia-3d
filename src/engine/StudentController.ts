@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { CampusBuilder } from './CampusBuilder';
+import type { DroneOrbitConfig, IndoorRoomProfile, WalkableWorld } from './WorldTypes';
 
 export type ViewMode = 'third_person' | 'first_person' | 'drone';
 export type UniformStyle = 'shirt' | 'aodai';
@@ -73,6 +73,8 @@ export class StudentController {
   private wheelSpin = 0;
   private droneOrbitYaw = -0.06;
   private dronePitch = 0.48;
+  private droneInitNeeded = true;
+  private activeMaxBikeY = 0.65;
 
   private camPos = new THREE.Vector3(0, 1.56, 23.15);
   private camLook = new THREE.Vector3(0, 2.86, 3.4);
@@ -518,7 +520,7 @@ export class StudentController {
   }
 
   public setOnBike(bike: boolean): void {
-    if (bike && this.position.y > 0.65) return;
+    if (bike && this.position.y > this.activeMaxBikeY) return;
     this.onBike = bike;
     this.syncVisibility();
   }
@@ -527,8 +529,7 @@ export class StudentController {
     const prev = this.viewMode;
     this.viewMode = mode;
     if (mode === 'drone') {
-      this.droneOrbitYaw = -0.06;
-      this.dronePitch = 0.48;
+      this.droneInitNeeded = true;
     } else if (mode === 'first_person') {
       this.yaw = this.cameraYaw;
       this.lookYawOffset = 0;
@@ -571,7 +572,7 @@ export class StudentController {
     this.speed = 0;
     this.velX = 0;
     this.velZ = 0;
-    if (y > 0.65 && this.onBike) this.onBike = false;
+    if (y > this.activeMaxBikeY && this.onBike) this.onBike = false;
     this.lookYawOffset = 0;
     this.lookPitch = pitch;
     if (this.viewMode === 'drone') {
@@ -598,14 +599,7 @@ export class StudentController {
   // =========================================================================
   // 4. BULLETPROOF RAY-MARCHED ANTI-CLIP CAMERA & 7-ROOM INDOOR CEILING CLAMP
   // =========================================================================
-  private getIndoorRoomProfile(pos: THREE.Vector3): {
-    indoors: boolean;
-    maxCamY: number;
-    targetDist: number;
-    shoulderOffset: number;
-    hideThreshold: number;
-    camLift: number;
-  } {
+  private getIndoorRoomProfile(pos: THREE.Vector3): IndoorRoomProfile {
     // 1. Dãy C Lớp 12A08 – K43 (`X ∈ [-66.5, -55.2], Z ∈ [-118.6, -108.5]`, ceiling ~3.64m above floor)
     if (pos.x <= -55.2 && pos.x >= -66.5 && pos.z <= -108.5 && pos.z >= -118.6 && pos.y < 3.4) {
       return { indoors: true, maxCamY: pos.y + 2.35, targetDist: 2.6, shoulderOffset: 0.52, hideThreshold: 1.42, camLift: 0.38 };
@@ -640,7 +634,7 @@ export class StudentController {
   private resolveCameraAntiClip(
     anchor: THREE.Vector3,
     desired: THREE.Vector3,
-    campus: CampusBuilder
+    world: WalkableWorld
   ): THREE.Vector3 {
     const marginXZ = 0.28;
     const marginY = 0.16;
@@ -654,7 +648,7 @@ export class StudentController {
       const sz = anchor.z + (desired.z - anchor.z) * t;
 
       let hit = false;
-      for (const b of campus.colliders) {
+      for (const b of world.colliders) {
         if (
           sx >= b.minX - marginXZ &&
           sx <= b.maxX + marginXZ &&
@@ -762,7 +756,7 @@ export class StudentController {
   // =========================================================================
   // 6. MAIN FRAME UPDATE (CAMERA-RELATIVE MOVEMENT + 3 CAMERA MODES)
   // =========================================================================
-  public update(dt: number, input: PlayerInput, campus: CampusBuilder, camera: THREE.PerspectiveCamera): void {
+  public update(dt: number, input: PlayerInput, world: WalkableWorld, camera: THREE.PerspectiveCamera): void {
     const inFwd = Math.max(-1, Math.min(1, (input.forward ? 1 : 0) - (input.backward ? 1 : 0) + input.joyY));
     const inRight = Math.max(-1, Math.min(1, (input.right ? 1 : 0) - (input.left ? 1 : 0) + input.joyX));
     const rawMag = Math.hypot(inFwd, inRight);
@@ -772,21 +766,36 @@ export class StudentController {
     const joyMag = Math.hypot(input.joyX, input.joyY);
     const isSprinting = input.sprint || joyMag > 0.85;
 
-    if (this.onBike && this.position.y > 0.65) {
+    this.activeMaxBikeY = world.maxBikeY ?? 0.65;
+    if (this.onBike && this.position.y > this.activeMaxBikeY) {
       this.onBike = false;
       this.syncVisibility();
     }
 
     // --- DRONE / FLYCAM ORBIT MODE ---
     if (this.viewMode === 'drone') {
+      const cfg: DroneOrbitConfig = world.getDroneConfig?.() ?? {
+        centerX: 6.0,
+        centerY: 2.0,
+        centerZ: -62.0,
+        radius: 148,
+        minY: 18,
+        defaultYaw: -0.06,
+        defaultPitch: 0.48
+      };
+      if (this.droneInitNeeded) {
+        this.droneOrbitYaw = cfg.defaultYaw ?? -0.06;
+        this.dronePitch = cfg.defaultPitch ?? 0.48;
+        this.droneInitNeeded = false;
+      }
       this.droneOrbitYaw -= inRight * 1.15 * dt;
       this.dronePitch = Math.max(0.2, Math.min(1.18, this.dronePitch + inFwd * 0.65 * dt));
 
-      const center = new THREE.Vector3(6.0, 2.0, -62.0);
-      const radius = 148;
+      const center = new THREE.Vector3(cfg.centerX, cfg.centerY, cfg.centerZ);
+      const radius = cfg.radius;
       const desired = new THREE.Vector3(
         center.x + Math.sin(this.droneOrbitYaw) * Math.cos(this.dronePitch) * radius,
-        Math.max(18, Math.sin(this.dronePitch) * radius),
+        Math.max(cfg.minY, center.y + Math.sin(this.dronePitch) * radius),
         center.z + Math.cos(this.droneOrbitYaw) * Math.cos(this.dronePitch) * radius
       );
       const k = 1 - Math.exp(-dt * 6.5);
@@ -846,12 +855,13 @@ export class StudentController {
     let nx = this.position.x + this.velX * dt;
     let nz = this.position.z + this.velZ * dt;
 
-    // Full 2025–2026 Campus + Đường Nguyễn Huệ (QL1A) bounds
-    nx = Math.max(-76, Math.min(98, nx));
-    nz = Math.max(-152, Math.min(34, nz));
+    // Active world walkable perimeter bounds
+    const bounds = world.getWalkBounds?.() ?? { minX: -76, maxX: 98, minZ: -152, maxZ: 34 };
+    nx = Math.max(bounds.minX, Math.min(bounds.maxX, nx));
+    nz = Math.max(bounds.minZ, Math.min(bounds.maxZ, nz));
 
-    const [rx, rz] = campus.resolveCollisions(nx, this.position.y, nz, this.onBike ? 0.56 : 0.4);
-    const groundY = campus.queryGroundY(rx, rz, this.position.y);
+    const [rx, rz] = world.resolveCollisions(nx, this.position.y, nz, this.onBike ? 0.56 : 0.4);
+    const groundY = world.queryGroundY(rx, rz, this.position.y);
 
     this.position.x = rx;
     this.position.z = rz;
@@ -886,7 +896,7 @@ export class StudentController {
     // --- DEFAULT 3RD-PERSON CINEMATIC TRAILING CAMERA WITH RAY-MARCHED ANTI-CLIP ---
     // Full-body sneakers-to-head framing across Desktop (1280×800), Mobile Landscape (844×390),
     // Portrait Mobile (390×844), and ALL 7 walkable indoor rooms (classrooms, labs, library, heritage, hall, gym).
-    const room = this.getIndoorRoomProfile(this.position);
+    const room = world.getIndoorRoomProfile?.(this.position, this.onBike) ?? this.getIndoorRoomProfile(this.position);
     const targetDist = room.targetDist;
     const anchorY = this.position.y + (this.onBike ? 1.32 : 1.24);
     const anchor = new THREE.Vector3(this.position.x, anchorY, this.position.z);
@@ -908,7 +918,7 @@ export class StudentController {
       anchor.z + backZ * targetDist + rightZ * room.shoulderOffset
     );
 
-    const safePos = this.resolveCameraAntiClip(anchor, desiredPos, campus);
+    const safePos = this.resolveCameraAntiClip(anchor, desiredPos, world);
     const safeDist = safePos.distanceTo(anchor);
 
     const lookAhead = 15;

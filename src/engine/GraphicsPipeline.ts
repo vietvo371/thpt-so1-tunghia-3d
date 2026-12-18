@@ -7,6 +7,7 @@ import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
 import { SMAAPass } from 'three/examples/jsm/postprocessing/SMAAPass.js';
 import { Sky } from 'three/examples/jsm/objects/Sky.js';
+import { WorldId } from './WorldTypes';
 
 export type CampusMood = 'sunny_day' | 'golden_hour' | 'festival_night';
 export type QualityLevel = 'balanced' | 'smooth' | 'ultra';
@@ -187,7 +188,7 @@ class ArchitecturalGTAOPass extends GTAOPass {
       const mesh = obj as THREE.Mesh;
       if (!mesh.isMesh || !mesh.material) return;
       const skipMat = (m: THREE.Material) =>
-        m.transparent || m.alphaTest > 0 || m.depthWrite === false;
+        m.transparent || m.alphaTest > 0 || m.depthWrite === false || m.userData?.noGTAO === true;
       const mat = mesh.material;
       if (Array.isArray(mat) ? mat.some(skipMat) : skipMat(mat)) {
         mesh.visible = false;
@@ -451,6 +452,8 @@ export class GraphicsPipeline {
   private cloudMat: THREE.ShaderMaterial;
   private fog: THREE.FogExp2;
   private readonly campusCenter = new THREE.Vector3(8, 0, -62);
+  private activeWorldId: WorldId = 'tunghia1';
+  private fogDensityScale = 1.0;
   private manualTimeDriven = false;
   private readonly startPerfMs = performance.now();
   private shadowFrameCounter = 0;
@@ -646,6 +649,56 @@ export class GraphicsPipeline {
   }
 
   /**
+   * Adapts camera far plane, sky/cloud dome radius, directional shadow frustum,
+   * GTAO clip box, and mountain-to-sea atmospheric haze for the active Quảng Ngãi world.
+   */
+  public setWorldVisuals(worldId: WorldId): void {
+    this.activeWorldId = worldId;
+    if (worldId === 'chuaminhduc') {
+      this.camera.far = 2800;
+      this.camera.updateProjectionMatrix();
+      this.skyMesh.scale.setScalar(2650);
+      this.cloudDome.scale.setScalar(3.0); // 820 * 3.0 = 2460m radius (clears Cầu Cổ Lũy & Biển Đông!)
+      this.campusCenter.set(-16, 10, -28);
+      this.fogDensityScale = 0.38;
+
+      const d = 165;
+      this.sunLight.shadow.camera.left = -d;
+      this.sunLight.shadow.camera.right = d;
+      this.sunLight.shadow.camera.top = d;
+      this.sunLight.shadow.camera.bottom = -d;
+      this.sunLight.shadow.camera.near = 10;
+      this.sunLight.shadow.camera.far = 520;
+      this.sunLight.shadow.camera.updateProjectionMatrix();
+
+      this.gtaoPass.setSceneClipBox(
+        new THREE.Box3(new THREE.Vector3(-265, -24, -135), new THREE.Vector3(165, 138, 145))
+      );
+    } else {
+      this.camera.far = 850;
+      this.camera.updateProjectionMatrix();
+      this.skyMesh.scale.setScalar(950);
+      this.cloudDome.scale.setScalar(1.0);
+      this.campusCenter.set(8, 0, -62);
+      this.fogDensityScale = 1.0;
+
+      const d = 112;
+      this.sunLight.shadow.camera.left = -d;
+      this.sunLight.shadow.camera.right = d;
+      this.sunLight.shadow.camera.top = d;
+      this.sunLight.shadow.camera.bottom = -d;
+      this.sunLight.shadow.camera.near = 10;
+      this.sunLight.shadow.camera.far = 340;
+      this.sunLight.shadow.camera.updateProjectionMatrix();
+
+      this.gtaoPass.setSceneClipBox(
+        new THREE.Box3(new THREE.Vector3(-90, -3, -165), new THREE.Vector3(110, 42, 55))
+      );
+    }
+    this.setMood(this.mood);
+  }
+
+  /**
    * Switches between `'balanced'` (default 60 FPS), `'smooth'` (max FPS), and `'ultra'` (Retina showcase).
    * Reallocates MSAA render targets, GTAO quality, and shadow map size cleanly without leaks.
    */
@@ -815,7 +868,7 @@ export class GraphicsPipeline {
       this.cloudMat.uniforms.uHorizonColor.value.set('#b7d8f4');
 
       this.fog.color.set('#bcdbf4');
-      this.fog.density = 0.00068;
+      this.fog.density = 0.00068 * this.fogDensityScale;
 
       this.gtaoPass.blendIntensity = 0.66;
       this.bloomPass.strength = 0.055;
@@ -857,7 +910,7 @@ export class GraphicsPipeline {
       this.cloudMat.uniforms.uHorizonColor.value.set('#dfba96');
 
       this.fog.color.set('#dfba96');
-      this.fog.density = 0.00105;
+      this.fog.density = 0.00105 * this.fogDensityScale;
 
       this.gtaoPass.blendIntensity = 0.58;
       this.bloomPass.strength = 0.11;
@@ -889,7 +942,7 @@ export class GraphicsPipeline {
       this.cloudMat.uniforms.uHorizonColor.value.set('#0c1528');
 
       this.fog.color.set('#0c1528');
-      this.fog.density = 0.0026;
+      this.fog.density = this.activeWorldId === 'chuaminhduc' ? 0.00062 : 0.0026;
 
       this.gtaoPass.blendIntensity = 0.45;
       this.bloomPass.strength = 0.34;
@@ -904,7 +957,8 @@ export class GraphicsPipeline {
       this.gradePass.uniforms.uShadowTint.value.set(0.97, 0.99, 1.03);
     }
 
-    this.sunLight.position.copy(this.campusCenter).add(sunOffset);
+    const sunScale = this.activeWorldId === 'chuaminhduc' ? 1.65 : 1.0;
+    this.sunLight.position.copy(this.campusCenter).addScaledVector(sunOffset, sunScale);
     this.sunLight.target.position.copy(this.campusCenter);
     this.sunLight.target.updateMatrixWorld();
 
@@ -933,7 +987,8 @@ export class GraphicsPipeline {
     this.nightFactor = t * 0.22;
 
     const sunOffset = new THREE.Vector3(-82, 106, 88).lerp(new THREE.Vector3(-130, 44, 74), t);
-    this.sunLight.position.copy(this.campusCenter).add(sunOffset);
+    const sunScale = this.activeWorldId === 'chuaminhduc' ? 1.65 : 1.0;
+    this.sunLight.position.copy(this.campusCenter).addScaledVector(sunOffset, sunScale);
     this.sunLight.target.position.copy(this.campusCenter);
     this.sunLight.target.updateMatrixWorld();
 
