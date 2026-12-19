@@ -381,9 +381,10 @@ button.glass-pill:active {
 .world-switcher-desktop {
   display: inline-flex;
   align-items: center;
-  gap: 3px;
+  gap: 2px;
   padding: 2.5px;
   border-radius: 999px;
+  white-space: nowrap;
 }
 
 .world-seg-btn {
@@ -495,7 +496,7 @@ button.glass-pill:active {
 .tr-cluster {
   display: flex;
   align-items: center;
-  gap: 5px;
+  gap: 4px;
   flex-wrap: wrap;
   justify-content: flex-end;
 }
@@ -504,12 +505,12 @@ button.glass-pill:active {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 4px;
-  height: 32px;
-  padding: 0 8.5px;
-  font-size: 0.7rem;
+  gap: 3.5px;
+  height: 31px;
+  padding: 0 7.5px;
+  font-size: 0.69rem;
   font-weight: 700;
-  border-radius: 11px;
+  border-radius: 10px;
   white-space: nowrap;
 }
 
@@ -618,19 +619,19 @@ button.glass-pill:active {
 
 .drawer-world-tabs {
   display: grid;
-  grid-template-columns: repeat(2, 1fr);
-  gap: 6px;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 5px;
 }
 
 .drawer-world-btn {
   min-height: 34px;
-  padding: 5px 8px;
+  padding: 5px 4px;
   border-radius: 9px;
   border: 1px solid rgba(255, 255, 255, 0.16);
   background: rgba(255, 255, 255, 0.06);
   color: #e2e8f0;
   font-family: inherit;
-  font-size: 0.72rem;
+  font-size: 0.68rem;
   font-weight: 800;
   cursor: pointer;
   white-space: nowrap;

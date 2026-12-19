@@ -16,13 +16,17 @@ import { SchoolAudio } from './engine/SchoolAudio';
 import { WalkableWorld, WorldId } from './engine/WorldTypes';
 import { CAMPUS_QUIZZES, CAMPUS_SPOTS, CampusQuiz, CampusSpot, SpotGroup } from './data/campusData';
 import { MINHDUC_QUIZZES, MINHDUC_SPAWN, MINHDUC_SPOTS } from './data/minhDucData';
+import { QNG_CITY_QUIZZES, QNG_CITY_SPAWN, QNG_CITY_SPOTS } from './data/qngCityData';
 import type { MinhDucMaterialBank } from './engine/minhduc/MinhDucMaterials';
 import type { MinhDucBuilder } from './engine/minhduc/MinhDucBuilder';
+import type { QngCityMaterialBank } from './engine/qngcity/QngCityMaterials';
+import type { QngCityBuilder } from './engine/qngcity/QngCityBuilder';
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 
 const SAVE_KEY = 'thpt_tu_nghia_1_3d_real_v2';
 const MINHDUC_SAVE_KEY = 'chua_minh_duc_3d_v1';
+const QNG_CITY_SAVE_KEY = 'tp_quang_ngai_3d_v1';
 const QUALITY_KEY = 'thpt_tu_nghia_1_3d_quality_v1';
 
 const urlParams = new URLSearchParams(window.location.search);
@@ -33,7 +37,11 @@ const dprOverride = Number.isFinite(dprParam) && dprParam > 0 ? dprParam : undef
 
 const rawMapParam = (urlParams.get('map') ?? urlParams.get('world') ?? '').toLowerCase();
 const initialWorldId: WorldId =
-  rawMapParam === 'chuaminhduc' || rawMapParam === 'minhduc' ? 'chuaminhduc' : 'tunghia1';
+  rawMapParam === 'tpquangngai' || rawMapParam === 'quangngai' || rawMapParam === 'qng'
+    ? 'tpquangngai'
+    : rawMapParam === 'chuaminhduc' || rawMapParam === 'minhduc'
+      ? 'chuaminhduc'
+      : 'tunghia1';
 
 function isCompactViewport(): boolean {
   return (
@@ -70,7 +78,8 @@ interface WorldProgress {
 
 const WORLD_PROGRESS: Record<WorldId, WorldProgress> = {
   tunghia1: { spots: new Set<string>(), quizzes: new Set<string>(), photoTaken: false },
-  chuaminhduc: { spots: new Set<string>(), quizzes: new Set<string>(), photoTaken: false }
+  chuaminhduc: { spots: new Set<string>(), quizzes: new Set<string>(), photoTaken: false },
+  tpquangngai: { spots: new Set<string>(), quizzes: new Set<string>(), photoTaken: false }
 };
 
 function loadProgressFor(worldId: WorldId, key: string, validSpots: CampusSpot[]) {
@@ -93,14 +102,17 @@ function loadProgressFor(worldId: WorldId, key: string, validSpots: CampusSpot[]
 
 loadProgressFor('tunghia1', SAVE_KEY, CAMPUS_SPOTS);
 loadProgressFor('chuaminhduc', MINHDUC_SAVE_KEY, MINHDUC_SPOTS);
+loadProgressFor('tpquangngai', QNG_CITY_SAVE_KEY, QNG_CITY_SPOTS);
 
 const photos: SavedPhoto[] = [];
 
 function getActiveSpots(): CampusSpot[] {
+  if (activeWorldId === 'tpquangngai') return QNG_CITY_SPOTS;
   return activeWorldId === 'chuaminhduc' ? MINHDUC_SPOTS : CAMPUS_SPOTS;
 }
 
 function getActiveQuizzes(): CampusQuiz[] {
+  if (activeWorldId === 'tpquangngai') return QNG_CITY_QUIZZES;
   return activeWorldId === 'chuaminhduc' ? MINHDUC_QUIZZES : CAMPUS_QUIZZES;
 }
 
@@ -111,7 +123,12 @@ function getActiveProgress(): WorldProgress {
 function persist() {
   try {
     const prog = getActiveProgress();
-    const key = activeWorldId === 'chuaminhduc' ? MINHDUC_SAVE_KEY : SAVE_KEY;
+    const key =
+      activeWorldId === 'tpquangngai'
+        ? QNG_CITY_SAVE_KEY
+        : activeWorldId === 'chuaminhduc'
+          ? MINHDUC_SAVE_KEY
+          : SAVE_KEY;
     localStorage.setItem(
       key,
       JSON.stringify({ spots: [...prog.spots], quizzes: [...prog.quizzes], photoTaken: prog.photoTaken })
@@ -158,8 +175,16 @@ interface MinhDucWorldRuntime {
   disposeMaterials: (bank: MinhDucMaterialBank) => void;
 }
 
+interface QngCityWorldRuntime {
+  group: THREE.Group;
+  mats: QngCityMaterialBank;
+  builder: QngCityBuilder;
+  disposeMaterials: (bank: QngCityMaterialBank) => void;
+}
+
 let schoolRuntime: SchoolWorldRuntime | null = null;
 let minhDucRuntime: MinhDucWorldRuntime | null = null;
+let qngCityRuntime: QngCityWorldRuntime | null = null;
 
 function disposeObjectTree(root: THREE.Object3D): void {
   const seenGeo = new Set<THREE.BufferGeometry>();
@@ -198,6 +223,12 @@ function unmountInactiveWorlds(): void {
     minhDucRuntime.disposeMaterials(minhDucRuntime.mats);
     scene.remove(minhDucRuntime.group);
     minhDucRuntime = null;
+  }
+  if (qngCityRuntime) {
+    qngCityRuntime.builder.dispose();
+    qngCityRuntime.disposeMaterials(qngCityRuntime.mats);
+    scene.remove(qngCityRuntime.group);
+    qngCityRuntime = null;
   }
 }
 
@@ -241,11 +272,34 @@ async function mountMinhDucWorld(): Promise<void> {
   if (tourMode) student.setTourHidden(true);
 }
 
+async function mountQngCityWorld(): Promise<void> {
+  const [{ createQngCityMaterials, disposeQngCityMaterials }, { QngCityBuilder: QngCityBuilderCtor }] =
+    await Promise.all([
+      import('./engine/qngcity/QngCityMaterials'),
+      import('./engine/qngcity/QngCityBuilder')
+    ]);
+  unmountInactiveWorlds();
+  const group = new THREE.Group();
+  group.name = 'World_TP_QuangNgai_ThienAn';
+  scene.add(group);
+  const mats = createQngCityMaterials();
+  const builder = new QngCityBuilderCtor(group, mats);
+  builder.build(tourMode ? [] : QNG_CITY_SPOTS, WORLD_PROGRESS.tpquangngai.spots);
+  mats.setNightGlow(pipeline.nightFactor);
+  qngCityRuntime = { group, mats, builder, disposeMaterials: disposeQngCityMaterials };
+  pipeline.setWorldVisuals('tpquangngai');
+  student.setOnBike(false);
+  student.setViewMode('third_person');
+  student.teleport(QNG_CITY_SPAWN.x, QNG_CITY_SPAWN.y, QNG_CITY_SPAWN.z, QNG_CITY_SPAWN.yaw, QNG_CITY_SPAWN.pitch);
+  if (tourMode) student.setTourHidden(true);
+}
+
 function getSchoolRuntime(): SchoolWorldRuntime | null {
   return schoolRuntime;
 }
 
 function getActiveWalkableWorld(): WalkableWorld | null {
+  if (activeWorldId === 'tpquangngai') return qngCityRuntime?.builder ?? null;
   if (activeWorldId === 'chuaminhduc') return minhDucRuntime?.builder ?? null;
   return schoolRuntime?.campus ?? null;
 }
@@ -373,7 +427,69 @@ function renderMinimap() {
   const cx = w * 0.5;
   const cy = h * 0.5;
 
-  if (activeWorldId === 'chuaminhduc') {
+  if (activeWorldId === 'tpquangngai') {
+    // TP. Quảng Ngãi river valley green base
+    mctx.fillStyle = '#2d4b36';
+    mctx.fillRect(0, 0, w, h);
+
+    const scale = 0.16;
+    const toM = (wx: number, wz: number): [number, number] => [
+      cx + (wx - student.position.x) * scale,
+      cy + (wz - student.position.z) * scale
+    ];
+    const drawRect = (x0: number, z0: number, rw: number, rd: number, color: string) => {
+      const [px, pz] = toM(x0, z0);
+      mctx.fillStyle = color;
+      mctx.fillRect(px, pz, rw * scale, rd * scale);
+    };
+
+    // Sông Trà Khúc channel (Z = -88..+52) & sandbar islands
+    drawRect(-420, -88, 860, 140, '#2e7d96');
+    drawRect(110, -28, 70, 22, '#bfa97e');
+    drawRect(-155, -24, 60, 18, '#bfa97e');
+
+    // Núi Thiên Ấn trapezoid & summit landmarks
+    drawRect(25, -340, 280, 195, '#2d6229');
+    drawRect(84, -254, 42, 78, '#7d3d35'); // Mộ Cụ Huỳnh
+    drawRect(174, -278, 56, 78, '#d97706'); // Chùa Thiên Ấn
+    drawRect(236, -252, 20, 20, '#c2410c'); // 9-tier Tháp Xá Lợi
+
+    // 4 Bridges crossing Sông Trà Khúc
+    const bridgeLine = (x1: number, z1: number, x2: number, z2: number, col: string, lw = 2.4) => {
+      const [ax, ay] = toM(x1, z1);
+      const [bx, by] = toM(x2, z2);
+      mctx.strokeStyle = col;
+      mctx.lineWidth = lw;
+      mctx.beginPath();
+      mctx.moveTo(ax, ay);
+      mctx.lineTo(bx, by);
+      mctx.stroke();
+    };
+    bridgeLine(-320, 52, -320, -88, '#dc2626', 2.8); // Phước Lộc
+    bridgeLine(-195, 52, -215, -88, '#5ba4c9', 2.4); // Thạch Bích
+    bridgeLine(-38, 52, -42, -88, '#f8fafc', 3.0); // Trà Khúc 1 (3-ring)
+    bridgeLine(62, 52, 78, -88, '#cbd5e1', 2.6); // Trà Khúc 2
+
+    // South Bank Icons
+    drawRect(-190, 56, 140, 16, '#fbbf24'); // Phố Đêm Sông Trà
+    drawRect(-20, 50, 72, 40, '#38bdf8'); // Công Viên Ba Tơ
+    drawRect(48, 168, 68, 58, '#d6d3cb'); // Bảo Tàng & Thành Cổ
+    drawRect(122, 184, 28, 28, '#93c5fd'); // Cẩm Thành Hotel
+    drawRect(74, 245, 82, 80, '#e2e8f0'); // Quảng Trường PVD
+    drawRect(156, 232, 62, 92, '#1d6f7a'); // Hồ Điều Hòa Nghĩa Chánh
+    drawRect(96, 351, 44, 34, '#ef4444'); // Vincom Plaza
+    drawRect(181, 366, 62, 52, '#f1f5f9'); // TTHN & Triển Lãm
+
+    // 14 TP. Quảng Ngãi spots
+    const discovered = WORLD_PROGRESS.tpquangngai.spots;
+    for (const sp of QNG_CITY_SPOTS) {
+      const [px, pz] = toM(sp.x, sp.z);
+      mctx.fillStyle = discovered.has(sp.id) ? '#22c55e' : '#facc15';
+      mctx.beginPath();
+      mctx.arc(px, pz, 2.7, 0, Math.PI * 2);
+      mctx.fill();
+    }
+  } else if (activeWorldId === 'chuaminhduc') {
     // Núi Thiên Mã emerald mountain base
     mctx.fillStyle = '#335c2a';
     mctx.fillRect(0, 0, w, h);
@@ -523,36 +639,55 @@ function renderMinimap() {
 // =========================================================================
 function syncHud() {
   const isPagoda = activeWorldId === 'chuaminhduc';
+  const isCity = activeWorldId === 'tpquangngai';
   const spots = getActiveSpots();
   const quizzes = getActiveQuizzes();
   const prog = getActiveProgress();
 
   // Brand & world-specific labels
-  $('brand-desktop-name').textContent = isPagoda ? '🛕 CHÙA MINH ĐỨC 3D' : '🏫 THPT SỐ 1 TƯ NGHĨA 3D';
-  $('brand-mobile-name').textContent = isPagoda ? '🛕 Chùa Minh Đức' : '🏫 Tư Nghĩa 1';
-  $('brand-addr').textContent = isPagoda ? 'Núi Thiên Mã · TP. Quảng Ngãi' : '366 Nguyễn Huệ · TT. La Hà';
-  $('quest-card-title').textContent = isPagoda
-    ? '🎒 Khám phá Chùa Minh Đức – Núi Thiên Mã (2026)'
-    : '🎒 Khám phá THPT Số 1 Tư Nghĩa (12A08 – K43 · 2026)';
-  $('hud-watermark').textContent = isPagoda
-    ? 'Mô phỏng 3D Thực Tế Chùa Minh Đức · Khu Văn Hóa Thiên Mã · Sông Trà Khúc & Cầu Cổ Lũy, Quảng Ngãi'
-    : 'Mô phỏng 3D Thực Tế Trường THPT Số 1 Tư Nghĩa · 366 Đường Nguyễn Huệ, TT. La Hà, Quảng Ngãi';
+  $('brand-desktop-name').textContent = isCity
+    ? '🏙️ TP. QUẢNG NGÃI 3D'
+    : isPagoda
+      ? '🛕 CHÙA MINH ĐỨC 3D'
+      : '🏫 THPT SỐ 1 TƯ NGHĨA 3D';
+  $('brand-mobile-name').textContent = isCity
+    ? '🏙️ Quảng Ngãi'
+    : isPagoda
+      ? '🛕 Chùa Minh Đức'
+      : '🏫 Tư Nghĩa 1';
+  $('brand-addr').textContent = isCity
+    ? 'Sông Trà Khúc · Núi Thiên Ấn'
+    : isPagoda
+      ? 'Núi Thiên Mã · TP. Quảng Ngãi'
+      : '366 Nguyễn Huệ · TT. La Hà';
+  $('quest-card-title').textContent = isCity
+    ? '🎒 Khám phá TP. Quảng Ngãi & Thiên Ấn (2026)'
+    : isPagoda
+      ? '🎒 Khám phá Chùa Minh Đức – Núi Thiên Mã (2026)'
+      : '🎒 Khám phá THPT Số 1 Tư Nghĩa (12A08 – K43 · 2026)';
+  $('hud-watermark').textContent = isCity
+    ? 'Mô phỏng 3D Thực Tế TP. Quảng Ngãi · Công Viên Ba Tơ · Tứ Cầu Sông Trà · Quảng Trường PVD & Núi Thiên Ấn'
+    : isPagoda
+      ? 'Mô phỏng 3D Thực Tế Chùa Minh Đức · Khu Văn Hóa Thiên Mã · Sông Trà Khúc & Cầu Cổ Lũy, Quảng Ngãi'
+      : 'Mô phỏng 3D Thực Tế Trường THPT Số 1 Tư Nghĩa · 366 Đường Nguyễn Huệ, TT. La Hà, Quảng Ngãi';
 
   // World Switcher active state (desktop + mobile drawer)
-  $('btn-world-tunghia1').classList.toggle('active', !isPagoda);
+  $('btn-world-tunghia1').classList.toggle('active', activeWorldId === 'tunghia1');
   $('btn-world-chuaminhduc').classList.toggle('active', isPagoda);
-  $('m-btn-world-tunghia1').classList.toggle('active', !isPagoda);
+  $('btn-world-tpquangngai').classList.toggle('active', isCity);
+  $('m-btn-world-tunghia1').classList.toggle('active', activeWorldId === 'tunghia1');
   $('m-btn-world-chuaminhduc').classList.toggle('active', isPagoda);
+  $('m-btn-world-tpquangngai').classList.toggle('active', isCity);
 
-  // Drum / Bell & Quiz labels
-  $('hud-drum-icon').textContent = isPagoda ? '🔔' : '🥁';
-  $('hud-drum-label').textContent = isPagoda ? 'Chuông chùa' : 'Trống trường';
-  $('m-drum-icon').textContent = isPagoda ? '🔔' : '🥁';
-  $('m-drum-label').textContent = isPagoda ? 'Chuông chùa' : 'Trống trường';
-  $('m-drum-val').textContent = isPagoda ? 'Thỉnh chuông' : 'Gióng trống';
+  // Drum / Bell & Quiz labels (compact on desktop so all pills incl. "Ẩn UI" fit inside 1280px!)
+  $('hud-drum-icon').textContent = isPagoda || isCity ? '🔔' : '🥁';
+  $('hud-drum-label').textContent = isPagoda || isCity ? 'Chuông' : 'Trống';
+  $('m-drum-icon').textContent = isPagoda || isCity ? '🔔' : '🥁';
+  $('m-drum-label').textContent = isCity ? 'Chuông Thần' : isPagoda ? 'Chuông chùa' : 'Trống trường';
+  $('m-drum-val').textContent = isPagoda || isCity ? 'Thỉnh chuông' : 'Gióng trống';
 
-  $('hud-quiz-label').textContent = isPagoda ? 'Quiz Thiên Mã' : 'Quiz 50 năm';
-  $('m-quiz-label').textContent = isPagoda ? 'Quiz Thiên Mã' : 'Quiz 50 năm';
+  $('hud-quiz-label').textContent = 'Quiz';
+  $('m-quiz-label').textContent = isCity ? 'Quiz Quảng Ngãi' : isPagoda ? 'Quiz Thiên Mã' : 'Quiz 50 năm';
 
   // Progress counts
   const spotTxt = `${prog.spots.size}/${spots.length}`;
@@ -587,11 +722,15 @@ function syncHud() {
   $('hud-mood-icon').textContent = mi.icon;
   $('hud-clock').textContent = mi.clock;
   $('hud-mood-label').textContent =
-    isPagoda && pipeline.mood === 'festival_night'
-      ? 'Đêm Hoa Đăng Thiên Mã'
-      : isPagoda && pipeline.mood === 'golden_hour'
-        ? 'Hoàng hôn Sông Trà'
-        : mi.label;
+    isCity && pipeline.mood === 'festival_night'
+      ? 'Đêm TP. Quảng Ngãi'
+      : isCity && pipeline.mood === 'golden_hour'
+        ? 'Hoàng hôn Thiên Ấn'
+        : isPagoda && pipeline.mood === 'festival_night'
+          ? 'Đêm Hoa Đăng Thiên Mã'
+          : isPagoda && pipeline.mood === 'golden_hour'
+            ? 'Hoàng hôn Sông Trà'
+            : mi.label;
   $('hud-temp').textContent = mi.temp;
 
   // Quality sync
@@ -632,7 +771,12 @@ function syncHud() {
 
 async function switchWorld(targetId: WorldId, silent = false): Promise<void> {
   if (worldSwitching) return;
-  if (targetId === activeWorldId && ((targetId === 'tunghia1' && schoolRuntime) || (targetId === 'chuaminhduc' && minhDucRuntime))) {
+  if (
+    targetId === activeWorldId &&
+    ((targetId === 'tunghia1' && schoolRuntime) ||
+      (targetId === 'chuaminhduc' && minhDucRuntime) ||
+      (targetId === 'tpquangngai' && qngCityRuntime))
+  ) {
     return;
   }
   worldSwitching = true;
@@ -644,24 +788,32 @@ async function switchWorld(targetId: WorldId, silent = false): Promise<void> {
 
   if (!silent) {
     showToast(
-      targetId === 'chuaminhduc' ? '🛕 Đang mở Chùa Minh Đức – Núi Thiên Mã...' : '🏫 Đang về Trường THPT Số 1 Tư Nghĩa...',
+      targetId === 'tpquangngai'
+        ? '🏙️ Đang mở TP. Quảng Ngãi & Núi Thiên Ấn...'
+        : targetId === 'chuaminhduc'
+          ? '🛕 Đang mở Chùa Minh Đức – Núi Thiên Mã...'
+          : '🏫 Đang về Trường THPT Số 1 Tư Nghĩa...',
       'Tối ưu bộ nhớ 60 FPS'
     );
   }
 
   try {
     activeWorldId = targetId;
-    if (targetId === 'chuaminhduc') {
+    if (targetId === 'tpquangngai') {
+      await mountQngCityWorld();
+    } else if (targetId === 'chuaminhduc') {
       await mountMinhDucWorld();
     } else {
       mountSchoolWorld();
     }
 
-    // Update browser URL cleanly for shareable deep-links (?map=chuaminhduc)
+    // Update browser URL cleanly for shareable deep-links (?map=tpquangngai / ?map=chuaminhduc)
     if (!tourMode) {
       try {
         const u = new URL(window.location.href);
-        if (targetId === 'chuaminhduc') {
+        if (targetId === 'tpquangngai') {
+          u.searchParams.set('map', 'tpquangngai');
+        } else if (targetId === 'chuaminhduc') {
           u.searchParams.set('map', 'chuaminhduc');
         } else {
           u.searchParams.delete('map');
@@ -672,19 +824,25 @@ async function switchWorld(targetId: WorldId, silent = false): Promise<void> {
     }
 
     document.title =
-      targetId === 'chuaminhduc'
-        ? 'Chùa Minh Đức 3D — Núi Thiên Mã · Tượng Quan Âm 125m · Quảng Ngãi'
-        : 'Trường THPT Số 1 Tư Nghĩa 3D — 12A08 K43 · 2026';
+      targetId === 'tpquangngai'
+        ? 'TP. Quảng Ngãi 3D — Sông Trà Khúc · Công Viên Ba Tơ · Núi Thiên Ấn'
+        : targetId === 'chuaminhduc'
+          ? 'Chùa Minh Đức 3D — Núi Thiên Mã · Tượng Quan Âm 125m · Quảng Ngãi'
+          : 'Trường THPT Số 1 Tư Nghĩa 3D — 12A08 K43 · 2026';
 
     syncHud();
     if (!silent) {
       showToast(
-        targetId === 'chuaminhduc'
-          ? '🛕 Chùa Minh Đức — Khu Văn Hóa Thiên Mã 3D'
-          : '🏫 Trường THPT Số 1 Tư Nghĩa 3D',
-        targetId === 'chuaminhduc'
-          ? 'Mở Sơ đồ để vào Đại Hùng Bảo Điện 21m, Tiền Sảnh, Đài Sen 125m & Cầu Cổ Lũy!'
-          : 'Mở Sơ đồ để tham quan Lớp 12A08 – K43, Thư Viện, Phòng Truyền Thống & Hội Trường!'
+        targetId === 'tpquangngai'
+          ? '🏙️ TP. Quảng Ngãi — Thiên Ấn Niêm Hà 3D'
+          : targetId === 'chuaminhduc'
+            ? '🛕 Chùa Minh Đức — Khu Văn Hóa Thiên Mã 3D'
+            : '🏫 Trường THPT Số 1 Tư Nghĩa 3D',
+        targetId === 'tpquangngai'
+          ? 'Khám phá Bán Cầu Ánh Sáng, 4 cầu Sông Trà, Quảng Trường PVD, Vincom & Chùa Thiên Ấn!'
+          : targetId === 'chuaminhduc'
+            ? 'Mở Sơ đồ để vào Đại Hùng Bảo Điện 21m, Tiền Sảnh, Đài Sen 125m & Cầu Cổ Lũy!'
+            : 'Mở Sơ đồ để tham quan Lớp 12A08 – K43, Thư Viện, Phòng Truyền Thống & Hội Trường!'
       );
     }
   } finally {
@@ -711,7 +869,9 @@ function openSpotModal(sp: CampusSpot) {
   const isNew = !prog.spots.has(sp.id);
   if (isNew) {
     prog.spots.add(sp.id);
-    if (activeWorldId === 'chuaminhduc') {
+    if (activeWorldId === 'tpquangngai') {
+      qngCityRuntime?.builder.markSpotDone(sp.id);
+    } else if (activeWorldId === 'chuaminhduc') {
       minhDucRuntime?.builder.markSpotDone(sp.id);
     } else {
       schoolRuntime?.campus.markSpotDone(sp.id);
@@ -737,18 +897,23 @@ let activeMapTab: 'all' | SpotGroup = 'all';
 function openCampusMapModal(initialTab: 'all' | SpotGroup = activeMapTab) {
   activeMapTab = initialTab;
   const isPagoda = activeWorldId === 'chuaminhduc';
+  const isCity = activeWorldId === 'tpquangngai';
   const spots = getActiveSpots();
   const discovered = getActiveProgress().spots;
   const indoorCount = spots.filter((s) => s.group === 'indoor').length;
   const outdoorCount = spots.filter((s) => s.group === 'outdoor').length;
 
   openModal(
-    isPagoda
-      ? `🗺️ Sơ Đồ Chùa Minh Đức – Núi Thiên Mã (${spots.length} Điểm Thực Tế)`
-      : `🗺️ Sơ Đồ Trường THPT Số 1 Tư Nghĩa (${spots.length} Điểm Thực Tế)`,
-    isPagoda
-      ? 'Chọn điện thờ bên trong hoặc danh thắng ngoài trời để dịch chuyển tức thì!'
-      : 'Chọn phòng bên trong hoặc khu vực ngoài trời để dịch chuyển tức thì!',
+    isCity
+      ? `🗺️ Sơ Đồ TP. Quảng Ngãi – Thiên Ấn (${spots.length} Điểm Thực Tế)`
+      : isPagoda
+        ? `🗺️ Sơ Đồ Chùa Minh Đức – Núi Thiên Mã (${spots.length} Điểm Thực Tế)`
+        : `🗺️ Sơ Đồ Trường THPT Số 1 Tư Nghĩa (${spots.length} Điểm Thực Tế)`,
+    isCity
+      ? 'Chọn danh thắng bờ Nam, 4 cầu Sông Trà hoặc đỉnh Núi Thiên Ấn để dịch chuyển tức thì!'
+      : isPagoda
+        ? 'Chọn điện thờ bên trong hoặc danh thắng ngoài trời để dịch chuyển tức thì!'
+        : 'Chọn phòng bên trong hoặc khu vực ngoài trời để dịch chuyển tức thì!',
     (el) => {
       const tabs = document.createElement('div');
       tabs.className = 'map-filter-tabs';
@@ -828,6 +993,7 @@ function openCampusMapModal(initialTab: 'all' | SpotGroup = activeMapTab) {
 
 function openQuizModal() {
   const isPagoda = activeWorldId === 'chuaminhduc';
+  const isCity = activeWorldId === 'tpquangngai';
   const quizzes = getActiveQuizzes();
   const prog = getActiveProgress();
   let startIdx = quizzes.findIndex((q) => !prog.quizzes.has(q.id));
@@ -837,10 +1003,16 @@ function openQuizModal() {
     const q = quizzes[idx];
     const done = prog.quizzes.has(q.id);
     openModal(
-      isPagoda
-        ? `❓ Trắc Nghiệm Chùa Minh Đức – Núi Thiên Mã (${idx + 1}/${quizzes.length})`
-        : `❓ Trắc Nghiệm 50 Năm THPT Số 1 Tư Nghĩa (${idx + 1}/${quizzes.length})`,
-      isPagoda ? 'Khám phá kỳ quan Tam Sơn Quảng Ngãi!' : 'Thử tài am hiểu về ngôi trường 1975 – 2025!',
+      isCity
+        ? `❓ Trắc Nghiệm TP. Quảng Ngãi – Thiên Ấn (${idx + 1}/${quizzes.length})`
+        : isPagoda
+          ? `❓ Trắc Nghiệm Chùa Minh Đức – Núi Thiên Mã (${idx + 1}/${quizzes.length})`
+          : `❓ Trắc Nghiệm 50 Năm THPT Số 1 Tư Nghĩa (${idx + 1}/${quizzes.length})`,
+      isCity
+        ? 'Thử tài am hiểu vùng đất Núi Ấn – Sông Trà!'
+        : isPagoda
+          ? 'Khám phá kỳ quan Tam Sơn Quảng Ngãi!'
+          : 'Thử tài am hiểu về ngôi trường 1975 – 2025!',
       (el) => {
         const qEl = document.createElement('div');
         qEl.className = 'quiz-q';
@@ -892,11 +1064,11 @@ function openQuizModal() {
 
 function openAlbumModal() {
   openModal(
-    '🖼️ Album Ảnh 3D Quảng Ngãi — Tư Nghĩa 1 & Chùa Minh Đức',
+    '🖼️ Album Ảnh 3D Quảng Ngãi — Tư Nghĩa 1 · Minh Đức · TP. Quảng Ngãi',
     `Đã chụp ${photos.length} tấm ảnh — tải về lưu kỷ niệm!`,
     (el) => {
       if (photos.length === 0) {
-        el.innerHTML = `<div class="card-box"><p>Chưa có ảnh nào! Bấm nút <strong>📷</strong> (hoặc phím <strong>P</strong>) tại Cổng 4 trụ, Lớp 12A08, Tượng Quan Âm 125m hay Đại Hùng Bảo Điện để chụp ảnh lưu niệm nhé!</p></div>`;
+        el.innerHTML = `<div class="card-box"><p>Chưa có ảnh nào! Bấm nút <strong>📷</strong> (hoặc phím <strong>P</strong>) tại Cổng 4 trụ, Lớp 12A08, Tượng Quan Âm 125m, Bán Cầu Ánh Sáng hay Chùa Thiên Ấn để chụp ảnh lưu niệm nhé!</p></div>`;
         return;
       }
       const grid = document.createElement('div');
@@ -949,10 +1121,13 @@ function snapYearbookPhoto() {
   ctx.fillStyle = '#fef08a';
   ctx.font = '800 22px system-ui, sans-serif';
   const isPagoda = activeWorldId === 'chuaminhduc';
+  const isCity = activeWorldId === 'tpquangngai';
   ctx.fillText(
-    isPagoda
-      ? '🛕 CHÙA MINH ĐỨC 3D • NÚI THIÊN MÃ • TƯỢNG QUAN ÂM 125M • QUẢNG NGÃI'
-      : '🏫 TRƯỜNG THPT SỐ 1 TƯ NGHĨA 3D • 12A08 – K43 • 2026',
+    isCity
+      ? '🏙️ TP. QUẢNG NGÃI 3D • SÔNG TRÀ KHÚC • CÔNG VIÊN BA TƠ • NÚI THIÊN ẤN'
+      : isPagoda
+        ? '🛕 CHÙA MINH ĐỨC 3D • NÚI THIÊN MÃ • TƯỢNG QUAN ÂM 125M • QUẢNG NGÃI'
+        : '🏫 TRƯỜNG THPT SỐ 1 TƯ NGHĨA 3D • 12A08 – K43 • 2026',
     24,
     out.height - 20
   );
@@ -964,12 +1139,16 @@ function snapYearbookPhoto() {
     spot: nearestSpot
       ? nearestSpot.shortLabel
       : student.viewMode === 'drone'
-        ? isPagoda
-          ? 'Flycam Chùa Minh Đức & Núi Thiên Mã'
-          : 'Flycam Toàn Cảnh Trường'
-        : isPagoda
-          ? 'Chùa Minh Đức – Núi Thiên Mã'
-          : 'Khuôn viên THPT Số 1 Tư Nghĩa'
+        ? isCity
+          ? 'Flycam TP. Quảng Ngãi & Núi Thiên Ấn'
+          : isPagoda
+            ? 'Flycam Chùa Minh Đức & Núi Thiên Mã'
+            : 'Flycam Toàn Cảnh Trường'
+        : isCity
+          ? 'TP. Quảng Ngãi – Sông Trà Khúc'
+          : isPagoda
+            ? 'Chùa Minh Đức – Núi Thiên Mã'
+            : 'Khuôn viên THPT Số 1 Tư Nghĩa'
   });
 
   getActiveProgress().photoTaken = true;
@@ -1149,14 +1328,19 @@ function toggleMood() {
   const next = moods[(moods.indexOf(pipeline.mood) + 1) % moods.length];
   pipeline.setMood(next);
   minhDucRuntime?.mats.setNightGlow(pipeline.nightFactor);
+  qngCityRuntime?.mats.setNightGlow(pipeline.nightFactor);
   syncHud();
   showToast(
     `${CAMPUS_MOODS[next].icon} ${
-      activeWorldId === 'chuaminhduc' && next === 'festival_night'
-        ? 'Đêm Hoa Đăng Chùa Minh Đức'
-        : activeWorldId === 'chuaminhduc' && next === 'golden_hour'
-          ? 'Hoàng hôn Sông Trà & Cầu Cổ Lũy'
-          : CAMPUS_MOODS[next].label
+      activeWorldId === 'tpquangngai' && next === 'festival_night'
+        ? 'Đêm LED Bán Cầu Ánh Sáng & Tứ Cầu Sông Trà'
+        : activeWorldId === 'tpquangngai' && next === 'golden_hour'
+          ? 'Hoàng hôn Thiên Ấn Niêm Hà'
+          : activeWorldId === 'chuaminhduc' && next === 'festival_night'
+            ? 'Đêm Hoa Đăng Chùa Minh Đức'
+            : activeWorldId === 'chuaminhduc' && next === 'golden_hour'
+              ? 'Hoàng hôn Sông Trà & Cầu Cổ Lũy'
+              : CAMPUS_MOODS[next].label
     }`
   );
 }
@@ -1182,7 +1366,9 @@ function toggleMute() {
 function ringSchoolDrumOrBell() {
   audio.unlock();
   audio.playSchoolDrum();
-  if (activeWorldId === 'chuaminhduc') {
+  if (activeWorldId === 'tpquangngai') {
+    showToast('🔔 Boong... boong... boong!', 'Tiếng Chuông Thần 1845 từ Chùa Thiên Ấn ngân vang khắp dòng Sông Trà!');
+  } else if (activeWorldId === 'chuaminhduc') {
     showToast('🔔 Boong... boong... boong!', 'Tiếng Đại Hồng Chung Chùa Minh Đức ngân vang khắp Núi Thiên Mã!');
   } else {
     showToast('🥁 Tùng... tùng... tùng!', 'Tiếng trống tan trường vang vọng khắp sân THPT Số 1 Tư Nghĩa!');
@@ -1231,8 +1417,10 @@ $('btn-quality').addEventListener('click', toggleQuality);
 // World Switcher buttons (Desktop + Mobile Drawer)
 $('btn-world-tunghia1').addEventListener('click', () => void switchWorld('tunghia1'));
 $('btn-world-chuaminhduc').addEventListener('click', () => void switchWorld('chuaminhduc'));
+$('btn-world-tpquangngai').addEventListener('click', () => void switchWorld('tpquangngai'));
 $('m-btn-world-tunghia1').addEventListener('click', () => void switchWorld('tunghia1'));
 $('m-btn-world-chuaminhduc').addEventListener('click', () => void switchWorld('chuaminhduc'));
+$('m-btn-world-tpquangngai').addEventListener('click', () => void switchWorld('tpquangngai'));
 
 // Mobile Drawer controls
 $('btn-mobile-menu').addEventListener('click', (e) => {
@@ -1300,6 +1488,9 @@ if (tourMode) {
 if (initialWorldId === 'tunghia1') {
   mountSchoolWorld();
   syncHud();
+} else if (initialWorldId === 'tpquangngai') {
+  syncHud();
+  void switchWorld('tpquangngai', true);
 } else {
   syncHud();
   void switchWorld('chuaminhduc', true).then(() => {
@@ -1332,10 +1523,12 @@ window.setTimeout(() => {
 
 if (!cleanMode && !isCompactViewport()) {
   showToast(
-    initialWorldId === 'chuaminhduc'
-      ? '🛕 Chùa Minh Đức — Núi Thiên Mã 3D'
-      : '🏫 Trường THPT Số 1 Tư Nghĩa 3D',
-    'Chuyển địa điểm ở góc trên trái (Tư Nghĩa 1 ⇄ Chùa Minh Đức) · V đổi góc nhìn · H ẩn UI!'
+    initialWorldId === 'tpquangngai'
+      ? '🏙️ TP. Quảng Ngãi — Thiên Ấn Niêm Hà 3D'
+      : initialWorldId === 'chuaminhduc'
+        ? '🛕 Chùa Minh Đức — Núi Thiên Mã 3D'
+        : '🏫 Trường THPT Số 1 Tư Nghĩa 3D',
+    'Chuyển 3 địa điểm ở góc trên trái (Tư Nghĩa 1 | Chùa Minh Đức | TP. Quảng Ngãi) · V đổi góc nhìn · H ẩn UI!'
   );
 }
 
@@ -1428,6 +1621,7 @@ let currentFps = 60;
   setMood: (mood: CampusMood) => {
     pipeline.setMood(mood);
     minhDucRuntime?.mats.setNightGlow(pipeline.nightFactor);
+    qngCityRuntime?.mats.setNightGlow(pipeline.nightFactor);
     syncHud();
   },
   setViewMode: (mode: ViewMode) => {
@@ -1449,6 +1643,35 @@ function computeFloorLabel(): string {
   const py = student.position.y;
   const pz = student.position.z;
   const px = student.position.x;
+
+  if (activeWorldId === 'tpquangngai') {
+    if (student.viewMode === 'drone') return 'Flycam TP. Quảng Ngãi & Núi Thiên Ấn';
+    if (py >= 46 && pz <= -145) {
+      if (px >= 175 && px <= 212 && pz >= -276 && pz <= -238) return 'Chính Điện & Nhà Tổ Chùa Thiên Ấn';
+      if (px >= 232 && pz >= -265 && pz <= -225) return 'Tháp Xá Lợi 9 Tầng & Vườn Tháp Cổ';
+      if (px >= 208 && px <= 232 && pz >= -272 && pz <= -245) return 'Giếng Phật Đá Ong & Phật A Di Đà';
+      if (px >= 82 && px <= 132 && pz >= -256 && pz <= -176) return 'Khu Mộ & Nhà Tưởng Niệm Cụ Huỳnh';
+      if (pz >= -184) return 'Đài Ngắm Cảnh Đêm TP. Quảng Ngãi';
+      return 'Đỉnh Núi Thiên Ấn · Thiên Ấn Niêm Hà';
+    }
+    if (pz >= -92 && pz <= 50 && py >= 6.0) {
+      if (px <= -250) return 'Cầu Phước Lộc (3 Vòm Đỏ 2025)';
+      if (px <= -140) return 'Cầu Thạch Bích';
+      if (px <= 15) return 'Cầu Trà Khúc 1 (3 Vòng Bờ Xe Nước)';
+      return 'Cầu Trà Khúc 2 (QL1A)';
+    }
+    if (px >= -195 && px <= -48 && pz >= 52 && pz <= 76) return 'Phố Đêm Sông Trà · Tôn Đức Thắng';
+    if (px >= -25 && px <= 52 && pz >= 40 && pz <= 98) return 'Công Viên Ba Tơ · Bán Cầu Ánh Sáng';
+    if (px >= 46 && px <= 118 && pz >= 165 && pz <= 230) return 'Bảo Tàng Tổng Hợp & Xe Tăng T-59 #377';
+    if (px >= 120 && px <= 155 && pz >= 180 && pz <= 220) return 'Khách Sạn Cẩm Thành';
+    if (px >= 150 && pz >= 230 && pz <= 325) return 'Hồ Điều Hòa Nghĩa Chánh & Đảo Tròn';
+    if (px >= 70 && px <= 158 && pz >= 242 && pz <= 328) return 'Quảng Trường Phạm Văn Đồng (2026)';
+    if (px >= 90 && px <= 165 && pz >= 338 && pz <= 395) return 'Vincom Plaza & Shophouse Quảng Ngãi';
+    if (px >= 176 && pz >= 358) return 'Trung Tâm Hội Nghị & Triển Lãm (2025)';
+    if (px <= -15 && pz >= 295) return 'Ngã 5 Cũ & Central Hotel';
+    if (pz < -88) return 'Đường Võ Nguyên Giáp · Chân Núi Thiên Ấn';
+    return 'Trung Tâm TP. Quảng Ngãi';
+  }
 
   if (activeWorldId === 'chuaminhduc') {
     if (student.viewMode === 'drone') return 'Flycam Chùa Minh Đức & Núi Thiên Mã';
@@ -1558,7 +1781,10 @@ function animate(now: number) {
   if (activeWorld) {
     student.update(dt, input, activeWorld, camera);
   }
-  if (activeWorldId === 'chuaminhduc' && minhDucRuntime) {
+  if (activeWorldId === 'tpquangngai' && qngCityRuntime) {
+    qngCityRuntime.builder.update(dt, elapsed, pipeline.nightFactor, student.position);
+    qngCityRuntime.mats.update?.(elapsed);
+  } else if (activeWorldId === 'chuaminhduc' && minhDucRuntime) {
     minhDucRuntime.builder.update(dt, elapsed, pipeline.nightFactor, student.position);
     minhDucRuntime.mats.update?.(elapsed);
   } else if (schoolRuntime) {
@@ -1571,7 +1797,7 @@ function animate(now: number) {
   // Proximity check to active world's spots
   const spots = getActiveSpots();
   let best: CampusSpot | null = null;
-  let bestD = activeWorldId === 'chuaminhduc' ? 8.5 : 5.8;
+  let bestD = activeWorldId === 'tpquangngai' ? 11.0 : activeWorldId === 'chuaminhduc' ? 8.5 : 5.8;
   if (student.viewMode !== 'drone') {
     for (const sp of spots) {
       const d = Math.hypot(student.position.x - sp.x, student.position.y - sp.y, student.position.z - sp.z);

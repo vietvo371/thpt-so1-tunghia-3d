@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 
-export type WorldId = 'tunghia1' | 'chuaminhduc';
+export type WorldId = 'tunghia1' | 'chuaminhduc' | 'tpquangngai';
 
 export interface ColliderBox {
   minX: number;

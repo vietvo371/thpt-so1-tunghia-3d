@@ -654,7 +654,27 @@ export class GraphicsPipeline {
    */
   public setWorldVisuals(worldId: WorldId): void {
     this.activeWorldId = worldId;
-    if (worldId === 'chuaminhduc') {
+    if (worldId === 'tpquangngai') {
+      this.camera.far = 3000;
+      this.camera.updateProjectionMatrix();
+      this.skyMesh.scale.setScalar(2850);
+      this.cloudDome.scale.setScalar(3.2);
+      this.campusCenter.set(45, 16, 40);
+      this.fogDensityScale = 0.30;
+
+      const d = 210;
+      this.sunLight.shadow.camera.left = -d;
+      this.sunLight.shadow.camera.right = d;
+      this.sunLight.shadow.camera.top = d;
+      this.sunLight.shadow.camera.bottom = -d;
+      this.sunLight.shadow.camera.near = 10;
+      this.sunLight.shadow.camera.far = 680;
+      this.sunLight.shadow.camera.updateProjectionMatrix();
+
+      this.gtaoPass.setSceneClipBox(
+        new THREE.Box3(new THREE.Vector3(-390, -10, -410), new THREE.Vector3(390, 120, 460))
+      );
+    } else if (worldId === 'chuaminhduc') {
       this.camera.far = 2800;
       this.camera.updateProjectionMatrix();
       this.skyMesh.scale.setScalar(2650);
