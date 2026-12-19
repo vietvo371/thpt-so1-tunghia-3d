@@ -317,3 +317,169 @@ export class MinhDucCinematicTour {
     this.applySegmentToCamera(segment, localT, camera);
   }
 }
+
+// =========================================================================
+// THÀNH PHỐ QUẢNG NGÃI – THIÊN ẤN NIÊM HÀ 3D CINEMATIC FLYCAM TOUR (36.0s)
+// 7 Acts across 6 xfade-ready segments (`river`, `civic`, `chua`, `thap`, `golden`, `night`)
+// Exact metric clearance verified against QngCityBuilder, QngThienAnComplex & QngCityLandscapeAndNature.
+// =========================================================================
+
+export const QNG_CITY_TOUR_DURATION = 36.0;
+
+export type QngCityTourSegment = 'river' | 'civic' | 'chua' | 'thap' | 'golden' | 'night';
+
+// ACT 1 (`0.0–5.5s`, sunny_day): Sông Trà Khúc & Tứ Cầu Biểu Tượng (Trà Khúc 1 "Bờ Xe Nước", TK2, Thạch Bích, Phước Lộc) + Ba Tơ + Núi Thiên Ấn
+const QNG_RIVER_KEYFRAMES: TourKeyframe[] = [
+  { t: 0.0, pos: [-138.0, 31.0, 48.0], look: [-22.0, 12.5, -18.0] },
+  { t: 1.6, pos: [-96.0, 26.5, 36.0], look: [-14.0, 14.0, -24.0] },
+  { t: 3.2, pos: [-54.0, 24.5, 38.0], look: [32.0, 17.5, -48.0] },
+  { t: 4.6, pos: [-10.0, 26.5, 44.0], look: [70.0, 22.0, -76.0] },
+  { t: 6.0, pos: [24.0, 30.0, 52.0], look: [106.0, 26.0, -104.0] }
+];
+
+// ACT 2 (`5.5–10.5s`, sunny_day): Bảo Tàng Tổng Hợp & Xe Tăng T-59 #377 -> Quảng Trường PVD (11 cờ + Hồ Điều Hòa + Đảo Tròn) -> Vincom Plaza & TTHN Sa Huỳnh
+const QNG_CIVIC_KEYFRAMES: TourKeyframe[] = [
+  { t: -0.4, pos: [59.0, 9.8, 166.0], look: [82.0, 8.2, 200.0] },
+  { t: 0.7, pos: [68.0, 11.2, 167.5], look: [82.0, 8.4, 200.0] },
+  { t: 2.1, pos: [92.0, 23.5, 218.0], look: [140.0, 8.0, 282.0] },
+  { t: 3.5, pos: [120.0, 35.0, 244.0], look: [154.0, 10.5, 326.0] },
+  { t: 4.9, pos: [142.0, 38.0, 276.0], look: [156.0, 13.5, 376.0] },
+  { t: 5.5, pos: [148.0, 39.0, 286.0], look: [158.0, 14.0, 382.0] }
+];
+
+// ACT 3 (`10.5–16.0s`, sunny_day): Soar up 4,079-tree Núi Thiên Ấn -> Cổng Tam Quan 1627 -> glide cleanly into walkable Chính Điện (大雄寶殿)
+// Exact clearances: Tam Quan arch center (184, 54.0, -200, R=1.85m, crown Y=56.0m); Chính Điện open portal center (190.8, 53.8, -244.1, W=5.8m, lintel Y=56.96m);
+// Eye-level Y=53.75m inside Chính Điện looks cleanly UNDER the 大雄寶殿 plaque so 100% of golden Thích Ca's face & pink lotus shine unblocked!
+const QNG_CHUA_KEYFRAMES: TourKeyframe[] = [
+  { t: -0.4, pos: [173.0, 56.2, -162.0], look: [184.5, 56.0, -200.0] },
+  { t: 0.8, pos: [178.5, 55.5, -178.0], look: [184.2, 55.8, -200.0] },
+  { t: 1.9, pos: [182.2, 54.3, -191.5], look: [185.0, 55.2, -206.0] },
+  { t: 2.7, pos: [184.0, 54.0, -200.0], look: [188.8, 54.8, -226.0] },
+  { t: 3.6, pos: [192.4, 55.6, -219.5], look: [191.5, 55.2, -248.0] },
+  { t: 4.4, pos: [191.6, 54.5, -236.0], look: [192.0, 54.6, -256.0] },
+  { t: 5.0, pos: [190.9, 53.85, -244.0], look: [192.0, 54.8, -256.5] },
+  { t: 5.8, pos: [191.8, 53.75, -248.2], look: [192.0, 54.9, -257.0] }
+];
+
+// ACT 4 (`16.0–21.0s`, sunny_day): Open-air đá ong Giếng Phật (220,52,-256) -> 9-tier Tháp Xá Lợi (245,52->80,-242) & Vườn Tháp Cổ (258,52,-242)
+const QNG_THAP_KEYFRAMES: TourKeyframe[] = [
+  { t: -0.4, pos: [224.0, 56.0, -245.5], look: [220.0, 53.3, -256.5] },
+  { t: 1.1, pos: [227.0, 56.4, -244.0], look: [220.5, 53.5, -256.5] },
+  { t: 2.4, pos: [233.0, 58.2, -216.0], look: [245.5, 64.0, -242.0] },
+  { t: 3.8, pos: [244.0, 68.0, -205.0], look: [247.5, 67.5, -242.0] },
+  { t: 5.1, pos: [258.0, 78.5, -206.0], look: [248.0, 66.5, -242.5] },
+  { t: 5.6, pos: [262.0, 82.0, -208.0], look: [248.0, 65.5, -243.0] }
+];
+
+// ACT 5 (`21.0–26.0s`, golden_hour): Khu Mộ Cụ Huỳnh Thúc Kháng (108.9, 52, -189.3) + 5 burgundy steps + epitaph + white hoa sứ + yin-yang garden
+const QNG_GOLDEN_KEYFRAMES: TourKeyframe[] = [
+  { t: -0.4, pos: [106.5, 55.2, -173.5], look: [108.8, 54.4, -190.5] },
+  { t: 1.2, pos: [108.2, 55.5, -176.0], look: [108.9, 54.5, -190.5] },
+  { t: 2.8, pos: [115.5, 59.5, -174.5], look: [107.0, 54.0, -196.0] },
+  { t: 4.5, pos: [116.0, 68.5, -176.0], look: [104.5, 53.0, -214.0] },
+  { t: 5.6, pos: [113.0, 74.0, -179.0], look: [104.0, 52.5, -220.0] }
+];
+
+// ACT 6 (`26.0–31.0s`, festival_night): Phố Đêm Sông Trà (under Edison catenary Y=9.0m & through Golden East Arch X=-58) -> Bán Cầu Ánh Sáng & Đài Mũi Thuyền
+// ACT 7 (`31.0–36.0s`, festival_night): Grand pullback over Sông Trà Khúc framing 3-ring Cầu Trà Khúc 1, Bán Cầu Ánh Sáng, City Skyline & Núi Thiên Ấn!
+const QNG_NIGHT_KEYFRAMES: TourKeyframe[] = [
+  { t: -0.4, pos: [-160.0, 6.2, 61.4], look: [-118.0, 5.8, 65.5] },
+  { t: 1.1, pos: [-122.0, 6.3, 61.3], look: [-78.0, 6.4, 64.5] },
+  { t: 2.3, pos: [-74.0, 6.5, 61.6], look: [-42.0, 7.4, 63.0] },
+  { t: 3.1, pos: [-46.0, 10.6, 69.5], look: [8.0, 8.2, 66.0] },
+  { t: 4.3, pos: [-10.0, 13.0, 86.0], look: [14.0, 7.8, 64.0] },
+  { t: 5.3, pos: [12.0, 15.5, 96.0], look: [8.0, 8.2, 52.0] },
+  { t: 6.8, pos: [28.0, 26.5, 122.0], look: [2.0, 12.0, 8.0] },
+  { t: 8.4, pos: [38.0, 39.5, 142.0], look: [2.0, 15.0, -28.0] },
+  { t: 10.0, pos: [44.0, 48.0, 154.0], look: [2.0, 17.5, -52.0] }
+];
+
+export class QngCityCinematicTour {
+  public readonly duration = QNG_CITY_TOUR_DURATION;
+  private readonly segData: Record<
+    QngCityTourSegment,
+    { pos: THREE.Vector3[]; look: THREE.Vector3[]; times: number[] }
+  >;
+  private readonly tmpPos = new THREE.Vector3();
+  private readonly tmpLook = new THREE.Vector3();
+
+  constructor() {
+    const pack = (kfs: TourKeyframe[]) => ({
+      pos: kfs.map((k) => new THREE.Vector3(...k.pos)),
+      look: kfs.map((k) => new THREE.Vector3(...k.look)),
+      times: kfs.map((k) => k.t)
+    });
+    this.segData = {
+      river: pack(QNG_RIVER_KEYFRAMES),
+      civic: pack(QNG_CIVIC_KEYFRAMES),
+      chua: pack(QNG_CHUA_KEYFRAMES),
+      thap: pack(QNG_THAP_KEYFRAMES),
+      golden: pack(QNG_GOLDEN_KEYFRAMES),
+      night: pack(QNG_NIGHT_KEYFRAMES)
+    };
+  }
+
+  public getSegmentForTime(tSec: number): {
+    segment: QngCityTourSegment;
+    localT: number;
+    mood: 'sunny_day' | 'golden_hour' | 'festival_night';
+  } {
+    if (tSec < 5.5) return { segment: 'river', localT: Math.max(0, tSec), mood: 'sunny_day' };
+    if (tSec < 10.5) return { segment: 'civic', localT: tSec - 5.5, mood: 'sunny_day' };
+    if (tSec < 16.0) return { segment: 'chua', localT: tSec - 10.5, mood: 'sunny_day' };
+    if (tSec < 21.0) return { segment: 'thap', localT: tSec - 16.0, mood: 'sunny_day' };
+    if (tSec < 26.0) return { segment: 'golden', localT: tSec - 21.0, mood: 'golden_hour' };
+    return { segment: 'night', localT: tSec - 26.0, mood: 'festival_night' };
+  }
+
+  public applySegmentToCamera(
+    segment: QngCityTourSegment,
+    localT: number,
+    camera: THREE.PerspectiveCamera
+  ): void {
+    const data = this.segData[segment];
+    sampleTimedSpline(data.pos, data.times, localT, this.tmpPos);
+    sampleTimedSpline(data.look, data.times, localT, this.tmpLook);
+
+    // Subtle aerial micro-hover strictly outdoors (zero inside Tam Quan / Chính Điện / Phố Đêm!)
+    const isTight = (segment === 'chua' && localT > 1.8) || (segment === 'night' && localT < 3.2);
+    if (!isTight) {
+      this.tmpPos.y += Math.sin(localT * 0.72) * 0.14;
+    }
+
+    // Smart portrait framing: center Bán Cầu Ánh Sáng + 3-ring Cầu Trà Khúc 1 + Núi Thiên Ấn in vertical 9:16 finale!
+    if (camera.aspect < 1 && segment === 'night' && localT > 5.2) {
+      const f = Math.max(0, Math.min(1, (localT - 5.2) / 3.2));
+      this.tmpPos.x -= f * 18.0;
+      this.tmpPos.z += f * 22.0;
+      this.tmpLook.x -= f * 12.0;
+    }
+
+    // Smart FOV: wide scenic portrait framing in 9:16 (66° outdoors -> 76° inside Chính Điện / Phố Đêm)
+    // and crisp cinema framing in 16:9 (46° outdoors -> 56° indoors/street)
+    let wideBoost = 0;
+    if (segment === 'chua') {
+      wideBoost = Math.max(0, Math.min(1, (localT - 3.9) / 1.1));
+    } else if (segment === 'night') {
+      const streetBoost = Math.max(0, Math.min(1, 1 - (localT - 2.6) / 1.4)) * 0.65;
+      const finaleBoost = camera.aspect < 1 ? Math.max(0, Math.min(1, (localT - 6.0) / 2.5)) * 0.6 : 0;
+      wideBoost = Math.max(streetBoost, finaleBoost);
+    }
+    const baseFov = camera.aspect < 1 ? 66 : 46;
+    const boostMax = camera.aspect < 1 ? 10 : 10;
+    const targetFov = baseFov + wideBoost * boostMax;
+
+    if (Math.abs(camera.fov - targetFov) > 0.05) {
+      camera.fov = targetFov;
+      camera.updateProjectionMatrix();
+    }
+
+    camera.position.copy(this.tmpPos);
+    camera.lookAt(this.tmpLook);
+  }
+
+  public applyToCamera(tSec: number, camera: THREE.PerspectiveCamera): void {
+    const { segment, localT } = this.getSegmentForTime(Math.max(0, Math.min(this.duration, tSec)));
+    this.applySegmentToCamera(segment, localT, camera);
+  }
+}

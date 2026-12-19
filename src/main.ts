@@ -11,7 +11,13 @@ import {
 import { CampusBuilder } from './engine/CampusBuilder';
 import { CampusNatureAndLife } from './engine/CampusNatureAndLife';
 import { PlayerInput, StudentController, UniformStyle, ViewMode } from './engine/StudentController';
-import { CinematicTour, MinhDucCinematicTour, MinhDucTourSegment } from './engine/CinematicTour';
+import {
+  CinematicTour,
+  MinhDucCinematicTour,
+  MinhDucTourSegment,
+  QngCityCinematicTour,
+  QngCityTourSegment
+} from './engine/CinematicTour';
 import { SchoolAudio } from './engine/SchoolAudio';
 import { WalkableWorld, WorldId } from './engine/WorldTypes';
 import { CAMPUS_QUIZZES, CAMPUS_SPOTS, CampusQuiz, CampusSpot, SpotGroup } from './data/campusData';
@@ -1479,6 +1485,31 @@ const renderMinhDucSegmentAt = (
   pipeline.render();
 };
 
+let qngCityTour: QngCityCinematicTour | null = null;
+let lastQngCityTourMood: CampusMood | null = null;
+const qngCityTourProxyPos = new THREE.Vector3(0, 3.2, 84);
+
+const renderQngCitySegmentAt = (
+  segment: QngCityTourSegment,
+  localT: number,
+  worldElapsedSec: number
+) => {
+  if (!qngCityRuntime || !qngCityTour) return;
+  const mood: CampusMood =
+    segment === 'golden' ? 'golden_hour' : segment === 'night' ? 'festival_night' : 'sunny_day';
+  if (lastQngCityTourMood !== mood) {
+    pipeline.setMood(mood);
+    qngCityRuntime.mats.setNightGlow(pipeline.nightFactor);
+    lastQngCityTourMood = mood;
+  }
+  qngCityRuntime.builder.update(1 / 30, worldElapsedSec, pipeline.nightFactor, qngCityTourProxyPos);
+  qngCityRuntime.mats.update?.(worldElapsedSec);
+  pipeline.update(worldElapsedSec);
+  qngCityTour.applySegmentToCamera(segment, localT, camera);
+  pipeline.requestShadowUpdate();
+  pipeline.render();
+};
+
 if (tourMode) {
   student.setTourHidden(true);
   $('hud').style.display = 'none';
@@ -1490,7 +1521,24 @@ if (initialWorldId === 'tunghia1') {
   syncHud();
 } else if (initialWorldId === 'tpquangngai') {
   syncHud();
-  void switchWorld('tpquangngai', true);
+  void switchWorld('tpquangngai', true).then(() => {
+    if (tourMode && qngCityRuntime) {
+      qngCityTour = new QngCityCinematicTour();
+      const renderQngCityTourAt = (tSec: number) => {
+        if (!qngCityTour) return;
+        const clamped = Math.max(0, Math.min(qngCityTour.duration, tSec));
+        const { segment, localT } = qngCityTour.getSegmentForTime(clamped);
+        renderQngCitySegmentAt(segment, localT, clamped);
+      };
+      (window as unknown as Record<string, unknown>).__tour = {
+        world: 'tpquangngai',
+        duration: qngCityTour.duration,
+        renderAt: renderQngCityTourAt,
+        renderSegmentAt: renderQngCitySegmentAt
+      };
+      renderQngCityTourAt(0);
+    }
+  });
 } else {
   syncHud();
   void switchWorld('chuaminhduc', true).then(() => {
@@ -1739,6 +1787,13 @@ function animate(now: number) {
   const dt = Math.min(0.05, rawDt);
   lastTime = now;
   elapsed += dt;
+
+  if (tourMode && qngCityTour && qngCityRuntime) {
+    const t = elapsed % qngCityTour.duration;
+    const { segment, localT } = qngCityTour.getSegmentForTime(t);
+    renderQngCitySegmentAt(segment, localT, t);
+    return;
+  }
 
   if (tourMode && minhDucTour && minhDucRuntime) {
     const t = elapsed % minhDucTour.duration;
