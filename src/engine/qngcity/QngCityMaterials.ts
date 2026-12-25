@@ -429,32 +429,16 @@ function makePvdStripedGraniteMat(): THREE.MeshStandardMaterial {
 
 function makeAsphaltRoadMat(): THREE.MeshStandardMaterial {
   const S = 512;
-  const rng = mulberry32(7205);
-  const [cC, ctxC] = makeCanvas(S, S);
-  const [cH, ctxH] = makeCanvas(S, S);
-  ctxC.fillStyle = '#585e66';
-  ctxC.fillRect(0, 0, S, S);
-  ctxH.fillStyle = '#808080';
-  ctxH.fillRect(0, 0, S, S);
-  drawWrappedBlobs(ctxC, S, S, 70, 24, 72, rng, () =>
-    rng() > 0.5 ? 'rgba(116,122,130,0.16)' : 'rgba(48,52,58,0.20)'
-  );
-  for (let i = 0; i < 7500; i++) {
-    const x = rng() * S;
-    const y = rng() * S;
-    const l = rng() > 0.5 ? 210 : 38;
-    ctxC.fillStyle = `rgba(${l},${l},${l},0.16)`;
-    ctxC.fillRect(x, y, 2, 2);
-    ctxH.fillStyle = rng() > 0.5 ? 'rgba(170,170,170,0.35)' : 'rgba(80,80,80,0.35)';
-    ctxH.fillRect(x, y, 2, 2);
+  const rng = mulberry32(7411);
+  const [c, ctx] = makeCanvas(S, S);
+  ctx.fillStyle = '#565a60';
+  ctx.fillRect(0, 0, S, S);
+  for (let i = 0; i < 9000; i++) {
+    const v = 70 + Math.floor(rng() * 50);
+    ctx.fillStyle = `rgba(${v},${v + 2},${v + 5},0.35)`;
+    ctx.fillRect(rng() * S, rng() * S, 1 + rng() * 2, 1 + rng() * 2);
   }
-  return new THREE.MeshStandardMaterial({
-    map: finalizeColorTex(cC, 6, 6),
-    normalMap: heightToNormalMap(cH, 1.4, 6, 6),
-    normalScale: new THREE.Vector2(0.6, 0.6),
-    roughness: 0.80,
-    metalness: 0.02,
-  });
+  return new THREE.MeshStandardMaterial({ map: finalizeColorTex(c, 3, 3), roughness: 0.86, metalness: 0.02 });
 }
 
 function makeSidewalkPaverMat(): THREE.MeshStandardMaterial {

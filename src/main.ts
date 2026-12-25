@@ -22,7 +22,8 @@ import { SchoolAudio } from './engine/SchoolAudio';
 import { WalkableWorld, WorldId } from './engine/WorldTypes';
 import { CAMPUS_QUIZZES, CAMPUS_SPOTS, CampusQuiz, CampusSpot, SpotGroup } from './data/campusData';
 import { MINHDUC_QUIZZES, MINHDUC_SPAWN, MINHDUC_SPOTS } from './data/minhDucData';
-import { QNG_CITY_QUIZZES, QNG_CITY_SPAWN, QNG_CITY_SPOTS } from './data/qngCityData';
+import { applyTk1Era, QNG_CITY_QUIZZES, QNG_CITY_SPAWN, QNG_CITY_SPOTS } from './data/qngCityData';
+import type { Tk1Era } from './engine/qngcity/QngTraKhuc1Old';
 import type { MinhDucMaterialBank } from './engine/minhduc/MinhDucMaterials';
 import type { MinhDucBuilder } from './engine/minhduc/MinhDucBuilder';
 import type { QngCityMaterialBank } from './engine/qngcity/QngCityMaterials';
@@ -43,11 +44,11 @@ const dprOverride = Number.isFinite(dprParam) && dprParam > 0 ? dprParam : undef
 
 const rawMapParam = (urlParams.get('map') ?? urlParams.get('world') ?? '').toLowerCase();
 const initialWorldId: WorldId =
-  rawMapParam === 'tpquangngai' || rawMapParam === 'quangngai' || rawMapParam === 'qng'
-    ? 'tpquangngai'
-    : rawMapParam === 'chuaminhduc' || rawMapParam === 'minhduc'
-      ? 'chuaminhduc'
-      : 'tunghia1';
+  rawMapParam === 'chuaminhduc' || rawMapParam === 'minhduc'
+    ? 'chuaminhduc'
+    : rawMapParam === 'tunghia1' || rawMapParam === 'tunghia'
+      ? 'tunghia1'
+      : 'tpquangngai';
 
 function isCompactViewport(): boolean {
   return (
@@ -59,9 +60,9 @@ function isCompactViewport(): boolean {
 }
 
 function loadInitialQuality(): QualityLevel {
-  if (tourMode) return 'ultra';
   const qp = urlParams.get('quality');
   if (qp === 'balanced' || qp === 'smooth' || qp === 'ultra') return qp;
+  if (tourMode) return 'ultra';
   try {
     const saved = localStorage.getItem(QUALITY_KEY);
     if (saved === 'balanced' || saved === 'smooth' || saved === 'ultra') return saved;
@@ -165,6 +166,10 @@ const audio = new SchoolAudio();
 
 let activeWorldId: WorldId = initialWorldId;
 let worldSwitching = false;
+
+// Cầu Trà Khúc 1: 'now' = cầu cũ đang đóng, 'future' = cầu mới 3 vòng thép (link: &tk1=new)
+let tk1Era: Tk1Era = urlParams.get('tk1') === 'new' ? 'future' : 'now';
+applyTk1Era(tk1Era);
 
 // Lazy-loaded world handles (only ONE mounted in `scene` at any moment!)
 interface SchoolWorldRuntime {
@@ -278,6 +283,11 @@ async function mountMinhDucWorld(): Promise<void> {
   if (tourMode) student.setTourHidden(true);
 }
 
+/** Sông soi bóng: mức Cao vẽ mỗi khung hình, Chuẩn cách khung hình, Mượt tắt. */
+function syncCityMirror(builder: QngCityBuilder): void {
+  builder.setMirror(pipeline.quality === 'smooth' ? 0 : pipeline.quality === 'ultra' || tourMode ? 1 : 2);
+}
+
 async function mountQngCityWorld(): Promise<void> {
   const [{ createQngCityMaterials, disposeQngCityMaterials }, { QngCityBuilder: QngCityBuilderCtor }] =
     await Promise.all([
@@ -290,13 +300,16 @@ async function mountQngCityWorld(): Promise<void> {
   scene.add(group);
   const mats = createQngCityMaterials();
   const builder = new QngCityBuilderCtor(group, mats);
+  builder.tk1Era = tk1Era;
   builder.build(tourMode ? [] : QNG_CITY_SPOTS, WORLD_PROGRESS.tpquangngai.spots);
   mats.setNightGlow(pipeline.nightFactor);
+  syncCityMirror(builder);
   qngCityRuntime = { group, mats, builder, disposeMaterials: disposeQngCityMaterials };
   pipeline.setWorldVisuals('tpquangngai');
   student.setOnBike(false);
   student.setViewMode('third_person');
-  student.teleport(QNG_CITY_SPAWN.x, QNG_CITY_SPAWN.y, QNG_CITY_SPAWN.z, QNG_CITY_SPAWN.yaw, QNG_CITY_SPAWN.pitch);
+  if (tk1Era === 'future') student.teleport(-37, 9.6, 44, 0, 0.12);
+  else student.teleport(QNG_CITY_SPAWN.x, QNG_CITY_SPAWN.y, QNG_CITY_SPAWN.z, QNG_CITY_SPAWN.yaw, QNG_CITY_SPAWN.pitch);
   if (tourMode) student.setTourHidden(true);
 }
 
@@ -473,7 +486,7 @@ function renderMinimap() {
     };
     bridgeLine(-320, 52, -320, -88, '#dc2626', 2.8); // Phước Lộc
     bridgeLine(-195, 52, -215, -88, '#5ba4c9', 2.4); // Thạch Bích
-    bridgeLine(-38, 52, -42, -88, '#f8fafc', 3.0); // Trà Khúc 1 (3-ring)
+    bridgeLine(-38, 52, -42, -88, tk1Era === 'now' ? '#94a3b8' : '#f8fafc', tk1Era === 'now' ? 1.6 : 3.0); // Trà Khúc 1
     bridgeLine(62, 52, 78, -88, '#cbd5e1', 2.6); // Trà Khúc 2
 
     // South Bank Icons
@@ -685,6 +698,14 @@ function syncHud() {
   $('m-btn-world-chuaminhduc').classList.toggle('active', isPagoda);
   $('m-btn-world-tpquangngai').classList.toggle('active', isCity);
 
+  // Nút đổi cầu Trà Khúc 1 hiện tại / tương lai, chỉ có trong map TP. Quảng Ngãi
+  for (const id of ['btn-tk1', 'm-btn-tk1']) {
+    const b = $(id);
+    b.style.display = isCity ? '' : 'none';
+    b.textContent = tk1Era === 'now' ? '🔮 Xem cầu Trà Khúc 1 tương lai' : '🌉 Về cầu Trà Khúc 1 hiện tại';
+    b.setAttribute('aria-pressed', String(tk1Era === 'future'));
+  }
+
   // Drum / Bell & Quiz labels (compact on desktop so all pills incl. "Ẩn UI" fit inside 1280px!)
   $('hud-drum-icon').textContent = isPagoda || isCity ? '🔔' : '🥁';
   $('hud-drum-label').textContent = isPagoda || isCity ? 'Chuông' : 'Trống';
@@ -818,11 +839,11 @@ async function switchWorld(targetId: WorldId, silent = false): Promise<void> {
       try {
         const u = new URL(window.location.href);
         if (targetId === 'tpquangngai') {
-          u.searchParams.set('map', 'tpquangngai');
+          u.searchParams.delete('map');
         } else if (targetId === 'chuaminhduc') {
           u.searchParams.set('map', 'chuaminhduc');
         } else {
-          u.searchParams.delete('map');
+          u.searchParams.set('map', 'tunghia1');
           u.searchParams.delete('world');
         }
         window.history.replaceState({}, '', u.toString());
@@ -1355,12 +1376,32 @@ function toggleQuality() {
   const order: QualityLevel[] = ['balanced', 'smooth', 'ultra'];
   const next = order[(order.indexOf(pipeline.quality) + 1) % order.length];
   pipeline.setQuality(next);
+  if (qngCityRuntime) syncCityMirror(qngCityRuntime.builder);
   try {
     localStorage.setItem(QUALITY_KEY, next);
   } catch {}
   syncHud();
   const qi = QUALITY_PRESETS[next];
   showToast(`${qi.icon} ${qi.label}`, qi.desc);
+}
+
+function toggleTk1Era() {
+  if (!qngCityRuntime) return;
+  tk1Era = tk1Era === 'now' ? 'future' : 'now';
+  const spot = applyTk1Era(tk1Era);
+  qngCityRuntime.builder.setTk1Era(tk1Era, spot);
+  // Đang đứng trên cầu thì đưa về giữa mặt cầu mới đổi (hai cầu rộng và cao khác nhau)
+  const p = student.position;
+  if (student.viewMode !== 'drone' && Math.abs(p.x + 40) < 16 && p.z > -92 && p.z < 56) {
+    student.teleport(spot.x, spot.y, spot.z, spot.yaw, spot.pitch ?? 0.04);
+  }
+  setMobileDrawer(false);
+  syncHud();
+  if (tk1Era === 'future') {
+    showToast('🔮 Cầu Trà Khúc 1 mới (phối cảnh)', 'Khởi công 8/10/2026, thi công dự kiến 18 tháng. Mở Sơ đồ để tới tận nơi.');
+  } else {
+    showToast('🌉 Cầu Trà Khúc 1 hiện tại', 'Cầu cũ năm 1964, đóng từ 18/10/2026 để thi công cầu mới.');
+  }
 }
 
 function toggleMute() {
@@ -1424,6 +1465,8 @@ $('btn-quality').addEventListener('click', toggleQuality);
 $('btn-world-tunghia1').addEventListener('click', () => void switchWorld('tunghia1'));
 $('btn-world-chuaminhduc').addEventListener('click', () => void switchWorld('chuaminhduc'));
 $('btn-world-tpquangngai').addEventListener('click', () => void switchWorld('tpquangngai'));
+$('btn-tk1').addEventListener('click', toggleTk1Era);
+$('m-btn-tk1').addEventListener('click', toggleTk1Era);
 $('m-btn-world-tunghia1').addEventListener('click', () => void switchWorld('tunghia1'));
 $('m-btn-world-chuaminhduc').addEventListener('click', () => void switchWorld('chuaminhduc'));
 $('m-btn-world-tpquangngai').addEventListener('click', () => void switchWorld('tpquangngai'));
@@ -1502,10 +1545,12 @@ const renderQngCitySegmentAt = (
     qngCityRuntime.mats.setNightGlow(pipeline.nightFactor);
     lastQngCityTourMood = mood;
   }
-  qngCityRuntime.builder.update(1 / 30, worldElapsedSec, pipeline.nightFactor, qngCityTourProxyPos);
+  qngCityRuntime.builder.setSunDirection(pipeline.citySunDir);
+    qngCityRuntime.builder.update(1 / 30, worldElapsedSec, pipeline.nightFactor, qngCityTourProxyPos);
   qngCityRuntime.mats.update?.(worldElapsedSec);
   pipeline.update(worldElapsedSec);
   qngCityTour.applySegmentToCamera(segment, localT, camera);
+  pipeline.setCityShadowFocus(30, 0, 60, 430);
   pipeline.requestShadowUpdate();
   pipeline.render();
 };
@@ -1534,7 +1579,26 @@ if (initialWorldId === 'tunghia1') {
         world: 'tpquangngai',
         duration: qngCityTour.duration,
         renderAt: renderQngCityTourAt,
-        renderSegmentAt: renderQngCitySegmentAt
+        renderSegmentAt: renderQngCitySegmentAt,
+        scene,
+        // Máy quay tự do để xuất video: vị trí, điểm nhìn, góc kính, thời gian thế giới
+        renderCamera: (pos: number[], look: number[], fov: number, tSec: number, mood: CampusMood, focus: number[]) => {
+          if (!qngCityRuntime) return;
+          if (lastQngCityTourMood !== mood) {
+            pipeline.setMood(mood);
+            lastQngCityTourMood = mood;
+          }
+          qngCityRuntime.builder.setSunDirection(pipeline.citySunDir);
+    qngCityRuntime.builder.update(1 / 30, tSec, pipeline.nightFactor);
+          pipeline.update(tSec);
+          camera.position.set(pos[0], pos[1], pos[2]);
+          camera.fov = fov;
+          camera.updateProjectionMatrix();
+          camera.lookAt(look[0], look[1], look[2]);
+          pipeline.setCityShadowFocus(focus[0], 0, focus[1], focus[2]);
+          pipeline.requestShadowUpdate();
+          pipeline.render();
+        }
       };
       renderQngCityTourAt(0);
     }
@@ -1624,6 +1688,7 @@ let hudTick = 0;
 let fpsFrames = 0;
 let fpsAccum = 0;
 let currentFps = 60;
+let cityShadowSkip = false;
 
 // QA & Performance Telemetry Hooks
 (window as unknown as Record<string, unknown>).__perfStats = () => {
@@ -1676,6 +1741,7 @@ let currentFps = 60;
     student.setViewMode(mode);
     syncHud();
   },
+  teleport: (x: number, y: number, z: number, yaw: number, pitch = 0.04) => student.teleport(x, y, z, yaw, pitch),
   teleportSpot: (spotId: string) => {
     const sp = getActiveSpots().find((s) => s.id === spotId);
     if (!sp) return false;
@@ -1705,7 +1771,7 @@ function computeFloorLabel(): string {
     if (pz >= -92 && pz <= 50 && py >= 6.0) {
       if (px <= -250) return 'Cầu Phước Lộc (3 Vòm Đỏ 2025)';
       if (px <= -140) return 'Cầu Thạch Bích';
-      if (px <= 15) return 'Cầu Trà Khúc 1 (3 Vòng Bờ Xe Nước)';
+      if (px <= 15) return tk1Era === 'now' ? 'Cầu Trà Khúc 1 cũ (1964 · đang đóng)' : 'Cầu Trà Khúc 1 mới (phối cảnh tương lai)';
       return 'Cầu Trà Khúc 2 (QL1A)';
     }
     if (px >= -195 && px <= -48 && pz >= 52 && pz <= 76) return 'Phố Đêm Sông Trà · Tôn Đức Thắng';
@@ -1837,6 +1903,9 @@ function animate(now: number) {
     student.update(dt, input, activeWorld, camera);
   }
   if (activeWorldId === 'tpquangngai' && qngCityRuntime) {
+    if (student.viewMode === 'drone') pipeline.setCityShadowFocus(30, 0, 60, 430);
+    else pipeline.setCityShadowFocus(student.position.x, student.position.y, student.position.z, 170);
+    qngCityRuntime.builder.setSunDirection(pipeline.citySunDir);
     qngCityRuntime.builder.update(dt, elapsed, pipeline.nightFactor, student.position);
     qngCityRuntime.mats.update?.(elapsed);
   } else if (activeWorldId === 'chuaminhduc' && minhDucRuntime) {
@@ -1880,7 +1949,9 @@ function animate(now: number) {
     renderMinimap();
   }
 
-  pipeline.requestShadowUpdate();
+  // Map thành phố nhiều vật đổ bóng hơn nên chỉ vẽ lại bóng mỗi 2 khung hình
+  cityShadowSkip = activeWorldId === 'tpquangngai' && !cityShadowSkip;
+  if (!cityShadowSkip) pipeline.requestShadowUpdate();
   pipeline.render();
 }
 

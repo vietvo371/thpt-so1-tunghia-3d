@@ -12,6 +12,9 @@ import type { QngCityMaterialBank } from './QngCityMaterials';
 import { QngCityLandscapeAndNature } from './QngCityLandscapeAndNature';
 import { buildChampaHanuman, buildTankT59_377 } from './QngCitySculptures';
 import { buildThienAnSummitComplex } from './QngThienAnComplex';
+import { QngLightDome } from './QngLightDome';
+import { buildNewTraKhuc1 } from './QngTraKhuc1New';
+import { buildOldTraKhuc1, type Tk1Era } from './QngTraKhuc1Old';
 
 interface FloorZone {
   minX: number;
@@ -88,7 +91,15 @@ export class QngCityBuilder implements WalkableWorld {
   private roadRamps: PolyRoadRamp[] = [];
   private spotRings = new Map<string, THREE.Mesh>();
   private nightLights: THREE.PointLight[] = [];
-  private domeLedRibs: THREE.Mesh[] = [];
+  private dome: QngLightDome | null = null;
+
+  // Cầu Trà Khúc 1 có hai phiên bản, chỉ một bản hiện ra tại một thời điểm
+  public tk1Era: Tk1Era = 'now';
+  private readonly tk1Groups: Record<Tk1Era, THREE.Group> = { now: new THREE.Group(), future: new THREE.Group() };
+  private readonly tk1Ramps: Record<Tk1Era, PolyRoadRamp[]> = { now: [], future: [] };
+  private tk1OldColliders: ColliderBox[] = [];
+  private tk1NewColliders: ColliderBox[] = [];
+  private tk1SetNight: (night: number) => void = () => {};
   private landscape: QngCityLandscapeAndNature | null = null;
   private ownedGeos: THREE.BufferGeometry[] = [];
   private localMats: THREE.Material[] = [];
@@ -233,7 +244,12 @@ export class QngCityBuilder implements WalkableWorld {
     this.buildNightCityLights();
 
     // 10. Auto-Batch ALL Static Architecture & Sculptures (`mergeGeometries`) BEFORE adding dynamic/landscape layers!
-    this.batchStaticGroup();
+    this.batchStaticGroup(this.group);
+    for (const era of ['now', 'future'] as Tk1Era[]) {
+      this.batchStaticGroup(this.tk1Groups[era]);
+      this.group.add(this.tk1Groups[era]);
+    }
+    if (this.dome) this.group.add(this.dome.group);
 
     // 11. Attach Sông Trà Khúc, Volcanic Núi Thiên Ấn Terrain, 3,000+ Trees, Phố Đêm Sông Trà, Shophouses & Traffic!
     this.landscape = new QngCityLandscapeAndNature(this.group, this.mats);
@@ -241,6 +257,24 @@ export class QngCityBuilder implements WalkableWorld {
 
     // 12. Subtle Animated Check-In Rings for all 14 TP. Quảng Ngãi Spots!
     this.buildSpotMarkers(spots, discovered);
+    this.setTk1Era(this.tk1Era);
+  }
+
+  public setMirror(every: number): void {
+    this.landscape?.setMirror(every);
+  }
+
+  public setSunDirection(dir: THREE.Vector3): void {
+    this.landscape?.sunDir.copy(dir);
+  }
+
+  /** Đổi giữa cầu cũ đang đóng ('now') và cầu 3 vòng thép tương lai ('future'). */
+  public setTk1Era(era: Tk1Era, spot?: CampusSpot): void {
+    this.tk1Era = era;
+    this.tk1Groups.now.visible = era === 'now';
+    this.tk1Groups.future.visible = era === 'future';
+    this.landscape?.setTk1Traffic(era === 'future');
+    if (spot) this.spotRings.get(spot.id)?.position.set(spot.x, spot.y + 0.08, spot.z);
   }
 
   private setupCityAndMountainFloors(): void {
@@ -298,7 +332,7 @@ export class QngCityBuilder implements WalkableWorld {
     width: number,
     deckY: number,
     railMat: THREE.Material,
-    style: 'tk1' | 'tk2' | 'thachbich' | 'phuocloc'
+    style: 'tk2' | 'thachbich' | 'phuocloc'
   ): void {
     const zMid = (zSouth + zNorth) * 0.5;
     const xMid = (xSouth + xNorth) * 0.5;
@@ -374,60 +408,7 @@ export class QngCityBuilder implements WalkableWorld {
     }
 
     // --- SIGNATURE PER-BRIDGE HERO ARCHITECTURE! ---
-    if (style === 'tk1') {
-      // **`Cầu Trà Khúc 1`** — 3 Smooth Continuous Steel **`"Bờ Xe Nước"`** Rings + Harp Cables + Brighter Warm Coral-Amber LED (`37`–`39`!)
-      const ringZs = [-30.0, 0.0, 30.0];
-      const warmRingMat = this.mats.ledAmber.clone();
-      warmRingMat.emissive.setHex(0xff7a38);
-      warmRingMat.emissiveIntensity = 1.65;
-      this.localMats.push(warmRingMat);
-
-      for (const rz of ringZs) {
-        // High-segment smooth circular steel arch ring (`64` tubular segments — zero kink at deck level!)
-        const outerRing = new THREE.Mesh(new THREE.TorusGeometry(11.4, 0.88, 12, 64), this.mats.bridgeSteelDark);
-        outerRing.rotation.y = Math.PI / 2;
-        outerRing.position.set(0, deckY + 10.6, rz);
-        outerRing.castShadow = true;
-        // Glowing warm coral-amber inner LED contour ring (`#FF7A38`)
-        const ledRing = new THREE.Mesh(new THREE.TorusGeometry(10.38, 0.24, 8, 64), warmRingMat);
-        ledRing.rotation.y = Math.PI / 2;
-        ledRing.position.set(0, deckY + 10.6, rz);
-        ledRing.userData.noGTAO = true;
-        // Sculpted concrete waterwheel pier cradle below ring
-        const cradle = new THREE.Mesh(new THREE.CylinderGeometry(4.2, 5.2, 4.6, 16), this.mats.bridgeConcrete);
-        cradle.position.set(0, 2.3, rz);
-        bg.add(outerRing, ledRing, cradle);
-
-        // Fanning white harp suspension cables on both flanks of each ring
-        for (let c = -3; c <= 3; c++) {
-          if (c === 0) continue;
-          const anchorZ = rz + c * 3.8;
-          const topZ = rz + c * 1.4;
-          const topY = deckY + 19.6 - Math.abs(c) * 1.5;
-          for (const side of [-1, 1]) {
-            const pA = new THREE.Vector3(side * (width * 0.44), deckY + 0.3, anchorZ);
-            const pB = new THREE.Vector3(side * 0.65, topY, topZ);
-            const dir = new THREE.Vector3().subVectors(pB, pA);
-            const cab = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, dir.length(), 5), this.mats.tthnWhiteConcrete);
-            cab.position.lerpVectors(pA, pB, 0.5);
-            cab.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.normalize());
-            cab.userData.noGTAO = true;
-            bg.add(cab);
-          }
-        }
-      }
-      // Sculpted warm streetlamps lining deck edges
-      for (let lz = -mainLen * 0.45; lz <= mainLen * 0.45; lz += 18) {
-        for (const s of [-1, 1]) {
-          const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.14, 5.6, 6), this.mats.domeSteelFrame);
-          pole.position.set(s * (width * 0.46), deckY + 2.8, lz);
-          const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.24, 6, 5), this.mats.ledWarmWhite);
-          bulb.position.set(s * (width * 0.42), deckY + 5.7, lz);
-          bulb.userData.noGTAO = true;
-          bg.add(pole, bulb);
-        }
-      }
-    } else if (style === 'tk2') {
+    if (style === 'tk2') {
       // **`Cầu Trà Khúc 2`** (QL1A): Iconic tall twin-arm Y-shaped glowing streetlights (`41`, `42`)!
       for (let lz = -mainLen * 0.46; lz <= mainLen * 0.46; lz += 15) {
         const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.18, 7.2, 6), this.mats.domeSteelFrame);
@@ -501,8 +482,18 @@ export class QngCityBuilder implements WalkableWorld {
     this.buildStraightOrSkewBridge(-320, -320, 52, -88, 17, 9.4, this.mats.bridgeConcrete, 'phuocloc');
     // 2. `Cầu Thạch Bích` (sky-blue railings leading straight to `Phố Đêm Sông Trà`!)
     this.buildStraightOrSkewBridge(-195, -215, 52, -88, 14, 9.2, this.mats.bridgeRailCyan, 'thachbich');
-    // 3. Hero Oct 2026 `Cầu Trà Khúc 1` (3 continuous steel `"Bờ xe nước"` rings!)
-    this.buildStraightOrSkewBridge(-38, -42, 52, -88, 16, 9.8, this.mats.bridgeSteelDark, 'tk1');
+    // 3. `Cầu Trà Khúc 1`: cầu cũ 1964 (hiện tại, đang đóng) và cầu 3 vòng thép (tương lai, khởi công 8/10/2026)
+    const old = buildOldTraKhuc1(this.mats);
+    this.tk1Groups.now.add(old.group);
+    this.tk1Ramps.now.push(old.ramp);
+    this.tk1OldColliders = old.colliders;
+    this.localMats.push(...old.materials);
+    const fut = buildNewTraKhuc1(this.mats);
+    this.tk1Groups.future.add(fut.group);
+    this.tk1Ramps.future.push(...fut.ramps);
+    this.tk1NewColliders = fut.colliders;
+    this.tk1SetNight = fut.setNight;
+    this.localMats.push(...fut.materials);
     // 4. `Cầu Trà Khúc 2` (main QL1A curved girder bridge w/ twin-arm LED lamps feeding NE toward Núi Thiên Ấn!)
     this.buildStraightOrSkewBridge(62, 78, 52, -88, 15, 9.5, this.mats.bridgeConcrete, 'tk2');
   }
@@ -515,56 +506,13 @@ export class QngCityBuilder implements WalkableWorld {
     const baseY = 3.2;
     const domeZ = 66.0;
 
-    // 1. Circular shallow teal reflecting collar pool (`R = 9.5m`) surrounding geodesic glass dome
-    this.addMesh(new THREE.CylinderGeometry(9.6, 9.8, 0.36, 32), this.mats.lakeWater, cx, baseY + 0.14, domeZ, { noGTAO: true });
-    this.addMesh(new THREE.TorusGeometry(9.6, 0.24, 6, 32), this.mats.tthnWhiteConcrete, cx, baseY + 0.34, domeZ, { rx: Math.PI / 2 });
+    // 1. Sân lát sáng quanh mái vòm + lối lát hồng hình đồng hồ cát phía công viên (theo ảnh flycam 2026)
+    this.buildBaToPlaza(cx, baseY, domeZ);
 
-    // 2. 2-Tier Geodesic Glass Dome **`Bán Cầu Ánh Sáng`** (`Ø16m`, `H=10.5m`, >220 triangular panes + RGB LED wireframe ribs!)
-    const domeGeo = new THREE.IcosahedronGeometry(8.2, 2);
-    // Slice to hemisphere (`y >= -0.4`) by clamping vertices
-    const pos = domeGeo.attributes.position as THREE.BufferAttribute;
-    for (let i = 0; i < pos.count; i++) {
-      const y = pos.getY(i);
-      if (y < 0) pos.setY(i, 0);
-    }
-    domeGeo.computeVertexNormals();
-    this.addMesh(domeGeo, this.mats.domeGlassBlue, cx, baseY + 0.2, domeZ, { sy: 1.24, noGTAO: true });
-
-    // Dark graphite steel geodesic spaceframe lattice + animated RGB LED rib overlays!
-    const wireGeo = new THREE.WireframeGeometry(domeGeo);
-    const wireMat = new THREE.LineBasicMaterial({ color: 0x262e35 });
-    this.localMats.push(wireMat);
-    const steelWire = new THREE.LineSegments(wireGeo, wireMat);
-    steelWire.position.set(cx, baseY + 0.2, domeZ);
-    steelWire.scale.set(1.006, 1.246, 1.006);
-    this.group.add(steelWire);
-
-    // 6 Bold Glowing Meridional RGB LED Ribs cycling Cyan → Magenta → Amber!
-    const ribMats = [this.mats.ledCyan, this.mats.ledMagenta, this.mats.ledAmber];
-    for (let r = 0; r < 6; r++) {
-      const rib = new THREE.Mesh(
-        new THREE.TorusGeometry(8.26, 0.12, 6, 28, Math.PI),
-        ribMats[r % 3]
-      );
-      rib.position.set(cx, baseY + 0.2, domeZ);
-      rib.rotation.y = (r / 6) * Math.PI;
-      rib.scale.set(1, 1.25, 1);
-      rib.userData.noGTAO = true;
-      this.group.add(rib);
-      this.domeLedRibs.push(rib);
-    }
-    // Glowing horizontal ring halos at 2 dome tiers
-    for (const [ry, rr, mat] of [
-      [baseY + 4.4, 7.62, this.mats.ledCyan],
-      [baseY + 8.0, 4.95, this.mats.ledMagenta]
-    ] as [number, number, THREE.Material][]) {
-      const ring = new THREE.Mesh(new THREE.TorusGeometry(rr, 0.12, 6, 32), mat);
-      ring.rotation.x = Math.PI / 2;
-      ring.position.set(cx, ry, domeZ);
-      ring.userData.noGTAO = true;
-      this.group.add(ring);
-      this.domeLedRibs.push(ring);
-    }
+    // 2. Hồ nước nông ôm chân mái vòm + Bán Cầu Ánh Sáng
+    this.addMesh(new THREE.CylinderGeometry(10.4, 10.4, 0.3, 40), this.mats.lakeWater, cx, baseY + 0.12, domeZ, { noGTAO: true });
+    this.addMesh(new THREE.TorusGeometry(10.45, 0.16, 6, 48), this.mats.tthnWhiteConcrete, cx, baseY + 0.26, domeZ, { rx: Math.PI / 2 });
+    this.dome = new QngLightDome(cx, baseY, domeZ);
     this.colliders.push({ minX: cx - 7.8, maxX: cx + 7.8, minY: baseY, maxY: baseY + 10.0, minZ: domeZ - 7.8, maxZ: domeZ + 7.8 });
 
     // 3. Sweeping **`Đài Vọng Cảnh Mũi Thuyền`** Ship-Bow Lookout Deck jutting over Sông Trà Khúc to `Z = +44m` (`21`, `24`!)
@@ -595,11 +543,58 @@ export class QngCityBuilder implements WalkableWorld {
       ],
       halfWidth: 3.4
     });
+  }
 
-    // 4. Crescent/Oval Fountain Pond (West lawn `(-22, +3.2, +74)`) + Ground-level RGB Floor Dancing Fountain (`(+14, +3.2, +81)`)
-    this.addMesh(new THREE.CylinderGeometry(11.0, 11.4, 0.28, 28), this.mats.lakeWater, -18, baseY + 0.08, 76, { sx: 1.15, sz: 0.85, noGTAO: true });
-    this.addMesh(new THREE.TorusGeometry(11.1, 0.25, 6, 28), this.mats.sidewalkPaver, -18, baseY + 0.18, 76, { rx: Math.PI / 2, sx: 1.15, sy: 0.85 });
-    this.addMesh(new THREE.RingGeometry(2.6, 3.8, 24), this.mats.ledCyan, cx, baseY + 0.06, 81, { rx: -Math.PI / 2, noGTAO: true });
+  /** Mặt sân quanh Bán Cầu Ánh Sáng: vòng lát sáng + lối lát hồng thắt eo ở giữa. */
+  private buildBaToPlaza(cx: number, baseY: number, domeZ: number): void {
+    const c = document.createElement('canvas');
+    c.width = c.height = 256;
+    const g = c.getContext('2d')!;
+    g.fillStyle = '#d9d8d2';
+    g.fillRect(0, 0, 256, 256);
+    for (let i = 0; i < 16; i++) {
+      g.fillStyle = `rgba(${i % 3 ? '120,120,116' : '255,255,252'},0.10)`;
+      g.fillRect((i % 4) * 64, Math.floor(i / 4) * 64, 64, 64);
+    }
+    g.strokeStyle = 'rgba(110,110,106,0.5)';
+    g.lineWidth = 2;
+    for (let i = 0; i <= 4; i++) {
+      g.strokeRect(-2, i * 64, 260, 0.01);
+      g.strokeRect(i * 64, -2, 0.01, 260);
+    }
+    const tex = new THREE.CanvasTexture(c);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+    tex.repeat.set(0.25, 0.25); // ShapeGeometry lấy UV theo mét: 1 viên = 1 m
+    tex.anisotropy = 8;
+    const pale = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.82 });
+    const pink = new THREE.MeshStandardMaterial({ map: tex, color: 0xd99188, roughness: 0.86 });
+    this.localMats.push(pale, pink);
+
+    const flat = (shape: THREE.Shape, mat: THREE.Material, y: number) =>
+      this.addMesh(new THREE.ShapeGeometry(shape, 24), mat, cx, baseY + y, 0, { rx: -Math.PI / 2 });
+
+    // Trong Shape, trục y = -z của thế giới
+    const disc = new THREE.Shape();
+    disc.absellipse(0, -domeZ, 18, 14.6, 0, Math.PI * 2, false, 0);
+    flat(disc, pale, 0.075);
+    const glass = new THREE.Shape();
+    glass.moveTo(-11, -78);
+    glass.quadraticCurveTo(-1.5, -89, -12, -101.6);
+    glass.lineTo(12, -101.6);
+    glass.quadraticCurveTo(1.5, -89, 11, -78);
+    glass.closePath();
+    flat(glass, pink, 0.085);
+    for (const s of [-1, 1]) {
+      const arc = new THREE.Shape();
+      arc.moveTo(s * 5.2, -80);
+      arc.quadraticCurveTo(s * -2.6, -89.5, s * 5.6, -101.6);
+      arc.lineTo(s * 4.4, -101.6);
+      arc.quadraticCurveTo(s * -3.8, -89.5, s * 4.0, -80);
+      arc.closePath();
+      const m = flat(arc, pale, 0.095);
+      if (s < 0) (m.material as THREE.Material).side = THREE.DoubleSide;
+    }
   }
 
   // =========================================================================
@@ -733,12 +728,12 @@ export class QngCityBuilder implements WalkableWorld {
       ctx.font = `900 ${Math.round(h * 0.46)}px "Be Vietnam Pro", system-ui, sans-serif`;
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.fillText(text, w * 0.5, h * 0.53);
+      ctx.fillText(text, w * 0.5, h * 0.53, w * 0.92);
     }
     const tex = new THREE.CanvasTexture(c);
     tex.colorSpace = THREE.SRGBColorSpace;
     tex.needsUpdate = true;
-    const mat = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.4, metalness: 0.1, side: THREE.DoubleSide });
+    const mat = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.4, metalness: 0.1 });
     this.localMats.push(mat);
     return mat;
   }
@@ -888,7 +883,7 @@ export class QngCityBuilder implements WalkableWorld {
     }
   }
 
-  private batchStaticGroup(): void {
+  private batchStaticGroup(root: THREE.Group): void {
     interface Bucket {
       material: THREE.Material;
       castShadow: boolean;
@@ -899,12 +894,11 @@ export class QngCityBuilder implements WalkableWorld {
       meshes: THREE.Mesh[];
     }
     const buckets = new Map<string, Bucket>();
-    const ledSet = new Set<THREE.Object3D>(this.domeLedRibs);
     let beforeStaticMeshes = 0;
 
     const collect = (obj: THREE.Object3D) => {
       const m = obj as THREE.Mesh;
-      if (m.isMesh && m.geometry && m.material && !Array.isArray(m.material) && !ledSet.has(m)) {
+      if (m.isMesh && m.geometry && m.material && !Array.isArray(m.material)) {
         beforeStaticMeshes++;
         const mat = m.material;
         const noGTAO = m.userData.noGTAO === true;
@@ -920,7 +914,7 @@ export class QngCityBuilder implements WalkableWorld {
       }
       for (const ch of obj.children) collect(ch);
     };
-    collect(this.group);
+    collect(root);
 
     const oldGeos = new Set<THREE.BufferGeometry>();
     const keptGeos = new Set<THREE.BufferGeometry>();
@@ -958,7 +952,7 @@ export class QngCityBuilder implements WalkableWorld {
       batched.receiveShadow = b.receiveShadow;
       batched.renderOrder = b.renderOrder;
       if (b.noGTAO) batched.userData.noGTAO = true;
-      this.group.add(batched);
+      root.add(batched);
       this.ownedGeos.push(merged);
       afterBatchedMeshes++;
       if (b.castShadow) shadowCasters++;
@@ -972,20 +966,17 @@ export class QngCityBuilder implements WalkableWorld {
       for (let i = obj.children.length - 1; i >= 0; i--) {
         if (prune(obj.children[i])) obj.remove(obj.children[i]);
       }
-      return obj !== this.group && obj.type === 'Group' && obj.children.length === 0;
+      return obj !== root && obj.type === 'Group' && obj.children.length === 0;
     };
-    prune(this.group);
+    prune(root);
 
     oldGeos.forEach((g) => {
       if (!keptGeos.has(g)) g.dispose();
     });
 
-    this.batchStats = {
-      beforeStaticMeshes,
-      afterBatchedMeshes,
-      dynamicMeshes: this.domeLedRibs.length,
-      shadowCasters
-    };
+    this.batchStats.beforeStaticMeshes += beforeStaticMeshes;
+    this.batchStats.afterBatchedMeshes += afterBatchedMeshes;
+    this.batchStats.shadowCasters += shadowCasters;
   }
 
   private buildSpotMarkers(spots: CampusSpot[], discovered: Set<string>): void {
@@ -1019,8 +1010,10 @@ export class QngCityBuilder implements WalkableWorld {
   public resolveCollisions(x: number, y: number, z: number, radius: number): [number, number] {
     let rx = x;
     let rz = z;
+    const onTk1 = Math.abs(x + 40) < 16 && z > -92 && z < 56;
+    const boxes = !onTk1 ? this.colliders : this.tk1Era === 'now' ? this.tk1OldColliders : this.tk1NewColliders;
     for (let pass = 0; pass < 2; pass++) {
-      for (const b of this.colliders) {
+      for (const b of boxes) {
         if (y + 1.65 < b.minY || y + 0.25 > b.maxY) continue;
         const cx = Math.max(b.minX, Math.min(rx, b.maxX));
         const cz = Math.max(b.minZ, Math.min(rz, b.maxZ));
@@ -1076,7 +1069,9 @@ export class QngCityBuilder implements WalkableWorld {
     }
 
     // Check smooth polyline bridge & winding mountain road ramps!
-    for (const r of this.roadRamps) {
+    const tk1 = this.tk1Ramps[this.tk1Era];
+    for (let k = 0; k < this.roadRamps.length + tk1.length; k++) {
+      const r = k < this.roadRamps.length ? this.roadRamps[k] : tk1[k - this.roadRamps.length];
       const hwSq = r.halfWidth * r.halfWidth;
       for (let i = 0; i < r.pts.length - 1; i++) {
         const [ax, ay, az] = r.pts[i];
@@ -1108,6 +1103,12 @@ export class QngCityBuilder implements WalkableWorld {
     for (const light of this.nightLights) {
       light.intensity = intensity;
     }
+    if (this.tk1Era === 'now') this.nightLights[1].intensity = 0; // đèn cam của 3 vòng thép
+    this.tk1SetNight(nightFactor);
+    if (this.dome) {
+      this.dome.update(elapsed, nightFactor);
+      this.nightLights[0].color.copy(this.dome.glowColor);
+    }
 
     this.landscape?.update(elapsed, nightFactor);
 
@@ -1121,13 +1122,14 @@ export class QngCityBuilder implements WalkableWorld {
   public dispose(): void {
     this.landscape?.dispose();
     this.landscape = null;
+    this.dome?.dispose();
+    this.dome = null;
     for (const g of this.ownedGeos) g.dispose();
     this.ownedGeos = [];
     for (const m of this.localMats) m.dispose();
     this.localMats = [];
     this.spotRings.clear();
     this.nightLights = [];
-    this.domeLedRibs = [];
     if (this.group.parent) {
       this.group.parent.remove(this.group);
     }

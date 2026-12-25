@@ -2,6 +2,8 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { ColliderBox } from '../WorldTypes';
 import type { QngCityMaterialBank } from './QngCityMaterials';
+import { newTk1DeckY } from './QngTraKhuc1New';
+import { makeLeafMaterial, makeLeafyCrown, QngScenery } from './QngScenery';
 
 // =========================================================================
 // DETERMINISTIC RNG & MATH HELPERS
@@ -420,6 +422,12 @@ export class QngCityLandscapeAndNature {
   private fountainMat: THREE.MeshBasicMaterial | null = null;
 
   private lastAnimTick = -1;
+  private tk1Open = false;
+  private scenery: QngScenery | null = null;
+  private plainRiver: THREE.Mesh | null = null;
+  /** Bãi bồi giữa sông: có ngoài đời hiện nay, không có trong phối cảnh tương lai. */
+  private readonly nowOnly = new THREE.Group();
+  public readonly sunDir = new THREE.Vector3(-0.5, 0.65, 0.55);
   private readonly dummyObj = new THREE.Object3D();
   private readonly tmpColor = new THREE.Color();
 
@@ -429,7 +437,6 @@ export class QngCityLandscapeAndNature {
   private canopyBroadMat!: THREE.MeshStandardMaterial;
   private canopyPineMat!: THREE.MeshStandardMaterial;
   private frangipaniMat!: THREE.MeshStandardMaterial;
-  private nightWindowMat!: THREE.MeshStandardMaterial;
 
   constructor(parent: THREE.Group, mats: QngCityMaterialBank) {
     this.parent = parent;
@@ -455,15 +462,8 @@ export class QngCityLandscapeAndNature {
     this.ownedMaterials.push(this.barkMat);
 
     // Opaque matte normal-mapped broadleaf & pine canopy materials (ZERO alphaTest overdraw -> 60 FPS!)
-    this.canopyBroadMat = new THREE.MeshStandardMaterial({
-      color: 0xffffff,
-      vertexColors: true,
-      normalMap: this.mats.leafGreen.normalMap ?? this.mats.mountainSlope.normalMap,
-      normalScale: new THREE.Vector2(0.45, 0.45),
-      roughness: 0.86,
-      metalness: 0.0,
-    });
-    this.canopyBroadMat.userData.noGTAO = true;
+    this.canopyBroadMat = makeLeafMaterial();
+    this.ownedTextures.push(this.canopyBroadMat.map!);
     this.ownedMaterials.push(this.canopyBroadMat);
 
     this.canopyPineMat = new THREE.MeshStandardMaterial({
@@ -477,23 +477,7 @@ export class QngCityLandscapeAndNature {
     this.canopyPineMat.userData.noGTAO = true;
     this.ownedMaterials.push(this.canopyPineMat);
 
-    this.frangipaniMat = new THREE.MeshStandardMaterial({
-      color: 0xffffff,
-      vertexColors: true,
-      roughness: 0.72,
-      metalness: 0.0,
-    });
-    this.frangipaniMat.userData.noGTAO = true;
-    this.ownedMaterials.push(this.frangipaniMat);
-
-    this.nightWindowMat = new THREE.MeshStandardMaterial({
-      color: 0xfff0c2,
-      emissive: new THREE.Color(0xffcf78),
-      emissiveIntensity: 0.15,
-      roughness: 0.35,
-      metalness: 0.2,
-    });
-    this.ownedMaterials.push(this.nightWindowMat);
+    this.frangipaniMat = this.canopyBroadMat;
 
     const staticStage = new THREE.Group();
     staticStage.name = 'QngCityStaticStage';
@@ -514,7 +498,7 @@ export class QngCityLandscapeAndNature {
     this.buildPhoDemSongTra(staticStage, colliders);
 
     // 6. Instanced Vietnamese Shophouses (265+ 3–5F Townhouses w/ Lit Night Windows) + Local Food Signage
-    this.buildShophousesAndFoodSigns(staticStage);
+    this.buildShophousesAndFoodSigns(staticStage, colliders);
 
     // 7. Công Viên Ba Tơ Oval Pond, Cycling RGB Dancing Fountains & Park Paths
     this.buildBaToParkNatureAndFountains(staticStage);
@@ -528,14 +512,13 @@ export class QngCityLandscapeAndNature {
     // 10. Auto-batch all static geometry via mergeGeometries (< 65 total meshes!)
     this.batchStaticSubtree(staticStage, this.root);
 
+    this.root.add(this.nowOnly);
     this.parent.add(this.root);
   }
 
   public update(elapsed: number, nightFactor = 0): void {
     const nf = clamp(nightFactor, 0, 1);
-
-    // Scale twinkling night shophouse windows smoothly
-    this.nightWindowMat.emissiveIntensity = 0.08 + nf * 2.15;
+    this.scenery?.update(elapsed, nf, this.sunDir);
 
     // Throttle instance animations to ~30 Hz for locked 60 FPS mobile
     if (this.lastAnimTick >= 0 && elapsed - this.lastAnimTick < 0.032) {
@@ -563,8 +546,13 @@ export class QngCityLandscapeAndNature {
     if (this.carInstanced && this.carStates.length > 0) {
       for (let i = 0; i < this.carStates.length; i++) {
         const c = this.carStates[i];
-        const u = ((elapsed * c.speed * c.dir + c.phase) % c.spanLen + c.spanLen) % c.spanLen;
-        const pos = c.startPos + u;
+        // Cầu Trà Khúc 1 đang đóng: xe trên đường Quang Trung chỉ chạy ở bờ Nam
+        const blocked = !this.tk1Open && c.axis === 'z' && c.fixedCoord < 0;
+        const start = blocked ? 74 : c.startPos;
+        const span = blocked ? c.startPos + c.spanLen - start : c.spanLen;
+        const u = ((elapsed * c.speed * c.dir + c.phase) % span + span) % span;
+        const pos = start + u;
+        const edge = clamp(Math.min(u, span - u) / 4, 0.01, 1);
 
         let wx = 0;
         let wy = c.baseY;
@@ -579,19 +567,20 @@ export class QngCityLandscapeAndNature {
           wx = c.fixedCoord;
           wz = pos;
           yaw = c.dir > 0 ? 0 : Math.PI;
-          // Smooth vertical arc when gliding across Cầu Trà Khúc 1 (X ≈ -40) or Cầu Trà Khúc 2 (X ≈ +70)!
+          // Bám đúng mặt cầu: dốc dẫn 24 m hai đầu rồi phẳng, và bám theo hướng xiên của cầu
           if (wz > NORTH_BANK_Z - 16 && wz < SOUTH_BANK_Z + 16) {
-            const bridgeT = clamp((wz - (NORTH_BANK_Z - 16)) / ((SOUTH_BANK_Z + 16) - (NORTH_BANK_Z - 16)), 0, 1);
-            wy = CITY_Y + Math.sin(bridgeT * Math.PI) * 6.5;
-            if (Math.abs(c.fixedCoord - 70) < 16) {
-              wx = lerp(78, 62, (wz - NORTH_BANK_Z) / (SOUTH_BANK_Z - NORTH_BANK_Z)) + (c.dir > 0 ? -3.2 : 3.2);
-            }
+            const tk2 = c.fixedCoord > 0;
+            const toBank = Math.min(wz - NORTH_BANK_Z, SOUTH_BANK_Z - wz);
+            wy = tk2 ? CITY_Y + (9.5 - CITY_Y) * clamp(toBank / 24, 0, 1) : newTk1DeckY(toBank);
+            const t = clamp((wz - NORTH_BANK_Z) / (SOUTH_BANK_Z - NORTH_BANK_Z), 0, 1);
+            const laneX = (tk2 ? lerp(78, 62, t) : lerp(-42, -38, t)) + (c.dir > 0 ? -1 : 1) * (tk2 ? 3.2 : 4.7);
+            wx = lerp(c.fixedCoord, laneX, smoothstep(-16, 0, toBank));
           }
         }
 
-        this.dummyObj.position.set(wx, wy + 0.45, wz);
+        this.dummyObj.position.set(wx, wy + 0.1, wz);
         this.dummyObj.rotation.set(0, yaw, 0);
-        this.dummyObj.scale.set(1.0, 1.0, c.scaleZ);
+        this.dummyObj.scale.set(edge, edge, c.scaleZ * edge);
         this.dummyObj.updateMatrix();
         this.carInstanced.setMatrixAt(i, this.dummyObj.matrix);
       }
@@ -625,6 +614,23 @@ export class QngCityLandscapeAndNature {
     }
   }
 
+  /** Soi bóng mặt sông: 0 tắt (điện thoại), 1 mỗi khung hình, 2 cách khung hình. */
+  public setMirror(every: number): void {
+    if (this.scenery) this.scenery.mirrorEvery = every;
+    const mirror = this.root.getObjectByName('SongTraSoiBong');
+    if (mirror) mirror.visible = every > 0;
+    if (this.plainRiver) this.plainRiver.visible = every === 0;
+  }
+
+  /** true khi hiện cầu Trà Khúc 1 mới: xe được chạy qua cầu. */
+  public setTk1Traffic(open: boolean): void {
+    this.tk1Open = open;
+    this.nowOnly.visible = !open;
+    if (this.scenery) this.scenery.future.visible = open;
+    if (this.boatInstanced) this.boatInstanced.count = open ? 4 : this.boatStates.length;
+    this.lastAnimTick = -1;
+  }
+
   public dispose(): void {
     this.root.traverse((obj) => {
       if ((obj as THREE.Mesh).isMesh) {
@@ -637,6 +643,8 @@ export class QngCityLandscapeAndNature {
     this.ownedTextures.length = 0;
 
     this.boatInstanced = null;
+    this.scenery?.dispose();
+    this.scenery = null;
     this.carInstanced = null;
     this.fountainInstanced = null;
     this.fountainMat = null;
@@ -768,6 +776,7 @@ export class QngCityLandscapeAndNature {
     riverMesh.name = 'SongTraKhucWater';
     riverMesh.position.set(0, WATER_Y, (SOUTH_BANK_Z + NORTH_BANK_Z) * 0.5);
     riverMesh.userData.noGTAO = true;
+    this.plainRiver = riverMesh;
     this.root.add(riverMesh);
 
     // Hồ Điều Hòa Nghĩa Chánh Water Surface (+176, +2.6, +278)
@@ -811,7 +820,7 @@ export class QngCityLandscapeAndNature {
       sMesh.position.set(sb.x, WATER_Y + sb.h * 0.35, sb.z);
       sMesh.rotation.y = sb.rot;
       sMesh.receiveShadow = true;
-      stage.add(sMesh);
+      this.nowOnly.add(sMesh);
 
       if (sb.lush) {
         const gGeo = new THREE.CylinderGeometry(0.55, 0.72, 0.45, 14);
@@ -820,7 +829,7 @@ export class QngCityLandscapeAndNature {
         const gMesh = new THREE.Mesh(gGeo, this.polychromeMat);
         gMesh.position.set(sb.x, WATER_Y + sb.h * 0.85, sb.z);
         gMesh.rotation.y = sb.rot;
-        stage.add(gMesh);
+        this.nowOnly.add(gMesh);
       }
     }
   }
@@ -836,6 +845,13 @@ export class QngCityLandscapeAndNature {
       { z: NORTH_BANK_Z, faceSign: 1 },  // North bank seawall faces South (+Z)
     ];
 
+    // Chừa trống lối lên 4 cây cầu, không để lan can và cột đèn bờ kè chắn ngang
+    const bridgeX: Record<number, number[]> = {
+      [SOUTH_BANK_Z]: [-320, -195, -38, 62],
+      [NORTH_BANK_Z]: [-320, -215, -42, 78],
+    };
+    const atBridge = (z: number, x0: number, x1: number) => bridgeX[z].some((b) => x1 > b - 8.5 && x0 < b + 8.5);
+
     for (const bk of banks) {
       // Sloped stone riprap seawall rising from water Y=-1.0 to promenade Y=+3.2m
       const seawall = new THREE.Mesh(new THREE.BoxGeometry(wallSpan, 4.4, 3.6), this.mats.stoneEmbankment);
@@ -850,13 +866,14 @@ export class QngCityLandscapeAndNature {
       stage.add(prom);
 
       // Protective steel riverfront parapet railing (split neatly at Ba Tơ bow deck & bridges)
-      for (let x = -380; x <= 340; x += 28) {
-        if (bk.z === SOUTH_BANK_Z && x > -4 && x < 34) continue; // Leave Ba Tơ bow deck open!
+      for (let x = -380; x <= 361; x += 7) {
+        if (atBridge(bk.z, x, x + 7)) continue;
+        if (bk.z === SOUTH_BANK_Z && x > -2 && x < 32) continue; // Leave Ba Tơ bow deck open!
         const rail = new THREE.Mesh(
-          paintGeoVertexColor(new THREE.BoxGeometry(27.2, 0.12, 0.16), 0xb8c2cc, 0.08),
+          paintGeoVertexColor(new THREE.BoxGeometry(7, 0.12, 0.16), 0xb8c2cc, 0.08),
           this.polychromeMat
         );
-        rail.position.set(x + 14, CITY_Y + 0.96, bk.z - bk.faceSign * 1.6);
+        rail.position.set(x + 3.5, CITY_Y + 0.96, bk.z - bk.faceSign * 1.6);
         stage.add(rail);
 
         const post = new THREE.Mesh(
@@ -870,6 +887,7 @@ export class QngCityLandscapeAndNature {
       // Riverfront glowing globe streetlamps spaced cleanly along both embankments
       for (let x = -360; x <= 340; x += 36) {
         if (bk.z === SOUTH_BANK_Z && x > -2 && x < 32) continue;
+        if (atBridge(bk.z, x, x)) continue;
         const pole = new THREE.Mesh(
           paintGeoVertexColor(new THREE.CylinderGeometry(0.08, 0.13, 5.2, 6), 0x3b4248, 0.1),
           this.polychromeMat
@@ -904,6 +922,9 @@ export class QngCityLandscapeAndNature {
     addRoad(30, 422, 560, 14);    // South Perimeter Ring Road
     addRoad(-10, -104, 720, 14);  // North Bank Đường Hoàng Sa / Tế Hanh
     addRoad(80, -125, 580, 14, 3.55); // QL24B / Đường Võ Nguyên Giáp along foot of Núi Thiên Ấn!
+
+    addRoad(-42, -106, 14, 40, 3.56);   // Đường dẫn phía Bắc cầu Trà Khúc 1, nối Hoàng Sa với QL24B
+    addRoad(78, -106, 14, 40, 3.56);    // Đường dẫn phía Bắc cầu Trà Khúc 2
 
     // North–South Boulevards
     addRoad(-195, 220, 14, 340);  // Đường nối Cầu Thạch Bích
@@ -1126,51 +1147,7 @@ export class QngCityLandscapeAndNature {
   // 6. INSTANCED VIETNAMESE SHOPHOUSES (260+ BUILDINGS) & LOCAL FOOD SIGNS
   // =======================================================================
 
-  private buildShophousesAndFoodSigns(stage: THREE.Group): void {
-    const rng = mulberry32(2026076);
-
-    interface HouseData {
-      x: number;
-      z: number;
-      w: number;
-      h: number;
-      d: number;
-      yaw: number;
-      color: THREE.Color;
-      roofColor: THREE.Color;
-    }
-
-    const wallPalette = [
-      new THREE.Color(0xf2ece0),
-      new THREE.Color(0xe6dcc8),
-      new THREE.Color(0xdce6ee),
-      new THREE.Color(0xebd8be),
-      new THREE.Color(0xe2e4e6),
-      new THREE.Color(0xd6e6d8),
-    ];
-    const roofPalette = [
-      new THREE.Color(0xb64a32), // Terracotta
-      new THREE.Color(0x3c6ba6), // Coastal blue
-      new THREE.Color(0x4b5563), // Slate mansard
-      new THREE.Color(0x2e7d62), // Emerald tin
-      new THREE.Color(0x9ca3af), // Galvanized silver
-    ];
-
-    const houses: HouseData[] = [];
-    const blocks: Array<{ minX: number; maxX: number; minZ: number; maxZ: number; count: number; hMin: number; hMax: number }> = [
-      // Downtown core between Quang Trung & Lê Trung Đình (keeping roads/Ba Tơ/Bưu Điện clear!)
-      { minX: -175, maxX: -60, minZ: 88, maxZ: 300, count: 66, hMin: 8, hMax: 19 },
-      { minX: -24, maxX: 48, minZ: 162, maxZ: 298, count: 38, hMin: 9, hMax: 22 },
-      // South-west residential/commercial blocks flanking Central Hotel
-      { minX: -185, maxX: -82, minZ: 342, maxZ: 412, count: 32, hMin: 8, hMax: 17 },
-      // East outer skyline behind lake & TTHN
-      { minX: 254, maxX: 395, minZ: 105, maxZ: 410, count: 52, hMin: 7, hMax: 16 },
-      // North Bank riverside homes along Hoàng Sa & west of Núi Thiên Ấn (photo #23!)
-      { minX: -320, maxX: -60, minZ: -175, maxZ: -120, count: 44, hMin: 5.5, hMax: 12 },
-      { minX: -30, maxX: 60, minZ: -175, maxZ: -136, count: 20, hMin: 5.5, hMax: 11 },
-      { minX: 250, maxX: 385, minZ: -165, maxZ: -115, count: 22, hMin: 5.5, hMax: 10.5 },
-    ];
-
+  private buildShophousesAndFoodSigns(stage: THREE.Group, colliders: ColliderBox[]): void {
     const isClearOfHero = (x: number, z: number): boolean => {
       // Major roads
       if (Math.abs(x + 42) < 15 || Math.abs(x - 66) < 16 || Math.abs(x + 195) < 14) return false;
@@ -1179,86 +1156,17 @@ export class QngCityLandscapeAndNature {
       if (Math.hypot(x + 20, z - 218) < 26) return false;  // Bưu Điện Tỉnh
       if (Math.hypot(x + 42, z - 318) < 24) return false;  // Ngã 5 Cũ
       if (Math.hypot(x + 58, z - 365) < 30) return false;  // Central Hotel
-      if (Math.hypot(x - 14, z - 68) < 52) return false;   // Công Viên Ba Tơ
+      if (x > -38 && x < 60 && z < 104) return false;      // Công Viên Ba Tơ
       if (x > 46 && x < 168 && z > 158 && z < 230) return false; // Bảo Tàng + Cẩm Thành
       if (x > 64 && x < 228 && z > 224 && z < 335) return false; // Quảng Trường + Lake
       if (x > 80 && x < 252 && z > 340 && z < 430) return false; // Vincom + TTHN
       return true;
     };
-
-    for (const blk of blocks) {
-      let tries = 0;
-      let added = 0;
-      while (added < blk.count && tries < blk.count * 12) {
-        tries++;
-        const x = lerp(blk.minX, blk.maxX, rng());
-        const z = lerp(blk.minZ, blk.maxZ, rng());
-        if (!isClearOfHero(x, z)) continue;
-        // STRICT FIX (#168): NEVER place shophouses on steep hillside terrain of Núi Thiên Ấn!
-        if (zIsNorth(z) && getQngCityTerrainHeight(x, z) > 4.2) continue;
-
-        houses.push({
-          x,
-          z,
-          w: 7.2 + rng() * 6.5,
-          h: lerp(blk.hMin, blk.hMax, rng()),
-          d: 8.5 + rng() * 7.5,
-          yaw: rng() > 0.5 ? 0 : Math.PI / 2,
-          color: wallPalette[Math.floor(rng() * wallPalette.length)],
-          roofColor: roofPalette[Math.floor(rng() * roofPalette.length)],
-        });
-        added++;
-      }
-    }
-
-    const bodyGeo = new THREE.BoxGeometry(1, 1, 1);
-    bodyGeo.translate(0, 0.5, 0);
-
-    const roofGeo = new THREE.ConeGeometry(0.75, 0.28, 4);
-    roofGeo.rotateY(Math.PI / 4);
-    roofGeo.translate(0, 0.14, 0);
-
-    const wallInst = new THREE.InstancedMesh(bodyGeo, this.mats.shophouseAtlas, houses.length);
-    wallInst.name = 'QngShophouseWalls';
-    wallInst.castShadow = false;
-    wallInst.receiveShadow = true;
-
-    const roofMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.72, metalness: 0.15 });
-    this.ownedMaterials.push(roofMat);
-    const roofInst = new THREE.InstancedMesh(roofGeo, roofMat, houses.length);
-    roofInst.name = 'QngShophouseRoofs';
-    roofInst.castShadow = false;
-    roofInst.receiveShadow = false;
-
-    const winGeo = new THREE.BoxGeometry(0.72, 0.65, 1.03);
-    winGeo.translate(0, 0.52, 0);
-    const winInst = new THREE.InstancedMesh(winGeo, this.nightWindowMat, houses.length);
-    winInst.name = 'QngShophouseLitWindows';
-
-    for (let i = 0; i < houses.length; i++) {
-      const h = houses[i];
-      const baseY = zIsNorth(h.z) ? getQngCityTerrainHeight(h.x, h.z) - 0.35 : CITY_Y - 0.1;
-
-      this.dummyObj.position.set(h.x, baseY, h.z);
-      this.dummyObj.rotation.set(0, h.yaw, 0);
-      this.dummyObj.scale.set(h.w, h.h, h.d);
-      this.dummyObj.updateMatrix();
-      wallInst.setMatrixAt(i, this.dummyObj.matrix);
-      wallInst.setColorAt(i, h.color);
-      winInst.setMatrixAt(i, this.dummyObj.matrix);
-
-      this.dummyObj.position.set(h.x, baseY + h.h, h.z);
-      this.dummyObj.scale.set(h.w * 1.08, h.h * 0.42, h.d * 1.08);
-      this.dummyObj.updateMatrix();
-      roofInst.setMatrixAt(i, this.dummyObj.matrix);
-      roofInst.setColorAt(i, h.roofColor);
-    }
-    wallInst.instanceMatrix.needsUpdate = true;
-    roofInst.instanceMatrix.needsUpdate = true;
-    winInst.instanceMatrix.needsUpdate = true;
-    if (wallInst.instanceColor) wallInst.instanceColor.needsUpdate = true;
-    if (roofInst.instanceColor) roofInst.instanceColor.needsUpdate = true;
-    this.root.add(wallInst, roofInst, winInst);
+    const inBridgeLane = (x: number, z: number) => z < 0 && [-320, -215, 78].some((b) => Math.abs(x - b) < 10);
+    this.scenery = new QngScenery(getQngCityTerrainHeight, (x, z) => (z < 0 ? !inBridgeLane(x, z) : isClearOfHero(x, z)));
+    this.scenery.build();
+    this.root.add(this.scenery.common, this.scenery.future);
+    colliders.push(...this.scenery.colliders);
 
     // Signature Quảng Ngãi Local Culinary Shop Signs along Quang Trung & Bờ Kè!
     const signs: Array<{ x: number; z: number; yaw: number; mat: THREE.Material }> = [
@@ -1303,8 +1211,10 @@ export class QngCityLandscapeAndNature {
     const pondWaterGeo = new THREE.CircleGeometry(10.6, 24);
     pondWaterGeo.rotateX(-Math.PI / 2);
     pondWaterGeo.scale(1.18, 1.0, 0.85);
-    const pondWater = new THREE.Mesh(pondWaterGeo, this.mats.lakeWater);
-    pondWater.position.set(px, CITY_Y + 0.34, pz);
+    const pondMat = new THREE.MeshStandardMaterial({ color: 0x2f86b8, roughness: 0.12, metalness: 0.1 });
+    this.ownedMaterials.push(pondMat);
+    const pondWater = new THREE.Mesh(pondWaterGeo, pondMat);
+    pondWater.position.set(px, CITY_Y + 0.45, pz);
     pondWater.userData.noGTAO = true;
     this.root.add(pondWater);
 
@@ -1468,8 +1378,8 @@ export class QngCityLandscapeAndNature {
     // Zone B: Urban Parks, Street Boulevards, Lakefront & Vegetated River Islets (~820 trees!)
     //   - Công viên Ba Tơ poinciana & palm trees
     const baToSpots: Array<[number, number]> = [
-      [-26, 62], [-22, 92], [-4, 94], [32, 94], [44, 86], [48, 66], [40, 56], [-18, 56],
-      [-6, 60], [28, 60], [52, 74], [-30, 78],
+      [-26, 74], [-22, 95], [-5, 96], [33, 96], [44, 86], [50, 78], [40, 77], [-30, 90],
+      [35, 87], [55, 92], [-30, 78], [-13, 98], [45, 97],
     ];
     for (const [bx, bz] of baToSpots) {
       broadPts.push({
@@ -1544,23 +1454,7 @@ export class QngCityLandscapeAndNature {
     // Build shared tree geometries (NO flat X-cards!)
     const broadTrunkGeo = new THREE.CylinderGeometry(0.16, 0.32, 4.2, 5);
     broadTrunkGeo.translate(0, 2.1, 0);
-    const broadLobes: THREE.BufferGeometry[] = [];
-    for (const [ox, oy, oz, rx, ry, rz] of [
-      [0, 5.4, 0, 2.9, 2.0, 2.8],
-      [1.9, 4.6, 0.8, 2.2, 1.6, 2.1],
-      [-1.9, 4.7, 0.7, 2.2, 1.7, 2.1],
-      [0.4, 4.5, -1.9, 2.1, 1.6, 2.1],
-      [-0.6, 4.9, 1.8, 2.0, 1.5, 2.0],
-    ]) {
-      const p = new THREE.IcosahedronGeometry(1.0, 1);
-      p.scale(rx, ry, rz);
-      p.translate(ox, oy, oz);
-      broadLobes.push(prepareForMerge(p, false));
-      p.dispose();
-    }
-    const broadCrownGeo = mergeGeometries(broadLobes, false)!;
-    for (const l of broadLobes) l.dispose();
-    applySphericalCrownNormalsAndAO(broadCrownGeo, new THREE.Vector3(0, 4.9, 0), 4.2, 0x62705e, 0xffffff, 0.78);
+    const broadCrownGeo = makeLeafyCrown();
 
     const pineTrunkGeo = new THREE.CylinderGeometry(0.12, 0.24, 5.8, 5);
     pineTrunkGeo.translate(0, 2.9, 0);
@@ -1582,7 +1476,8 @@ export class QngCityLandscapeAndNature {
       trunkGeo: THREE.BufferGeometry,
       crownGeo: THREE.BufferGeometry,
       crownMat: THREE.Material,
-      pts: TreePt[]
+      pts: TreePt[],
+      cast = false
     ) => {
       if (pts.length === 0) return;
       const tInst = new THREE.InstancedMesh(trunkGeo, this.barkMat, pts.length);
@@ -1590,6 +1485,7 @@ export class QngCityLandscapeAndNature {
       const cInst = new THREE.InstancedMesh(crownGeo, crownMat, pts.length);
       cInst.name = `${name}Crowns`;
       cInst.receiveShadow = true;
+      cInst.castShadow = cast;
       cInst.userData.noGTAO = true;
       for (let i = 0; i < pts.length; i++) {
         const p = pts[i];
@@ -1604,10 +1500,14 @@ export class QngCityLandscapeAndNature {
       tInst.instanceMatrix.needsUpdate = true;
       cInst.instanceMatrix.needsUpdate = true;
       if (cInst.instanceColor) cInst.instanceColor.needsUpdate = true;
-      this.root.add(tInst, cInst);
+      (name === 'QngIslet' ? this.nowOnly : this.root).add(tInst, cInst);
     };
 
-    emitInstancedTrees('QngBroadleaf', broadTrunkGeo, broadCrownGeo, this.canopyBroadMat, broadPts);
+    // Cây trong phố (vài trăm cây) đổ bóng; rừng trên núi thì không, để giữ mượt
+    emitInstancedTrees('QngCityTree', broadTrunkGeo.clone(), broadCrownGeo.clone(), this.canopyBroadMat, broadPts.filter((p) => p.z > SOUTH_BANK_Z), true);
+    const islets = broadPts.filter((p) => p.z <= SOUTH_BANK_Z && p.y < 2);
+    emitInstancedTrees('QngIslet', broadTrunkGeo.clone(), broadCrownGeo.clone(), this.canopyBroadMat, islets);
+    emitInstancedTrees('QngBroadleaf', broadTrunkGeo, broadCrownGeo, this.canopyBroadMat, broadPts.filter((p) => p.z <= SOUTH_BANK_Z && p.y >= 2));
     emitInstancedTrees('QngPine', pineTrunkGeo, pineCrownGeo, this.canopyPineMat, pinePts);
     emitInstancedTrees('ThienAnFrangipani', broadTrunkGeo.clone(), broadCrownGeo.clone(), this.frangipaniMat, frangipaniPts);
   }
@@ -1693,19 +1593,36 @@ export class QngCityLandscapeAndNature {
     this.root.add(boatInst);
 
     // 48 Animated Cars, Motorbikes & 76B Buses along Boulevards & Bridges!
+    // Thân bo cạnh, kính tối, bánh xe, đèn. Màu đỉnh nhân với màu sơn riêng của từng xe.
     const carParts: THREE.BufferGeometry[] = [];
-    const body = new THREE.BoxGeometry(1.9, 0.85, 4.1);
-    body.translate(0, 0.425, 0);
-    carParts.push(prepareForMerge(body, false));
-    body.dispose();
-    const top = new THREE.BoxGeometry(1.62, 0.58, 2.1);
-    top.translate(0, 1.12, -0.2);
-    carParts.push(prepareForMerge(top, false));
-    top.dispose();
+    const addCar = (g: THREE.BufferGeometry, hex: number) => {
+      paintGeoVertexColor(g, hex);
+      carParts.push(prepareForMerge(g, true));
+      g.dispose();
+    };
+    const side = new THREE.Shape();
+    side.moveTo(-2.1, 0.32);
+    side.lineTo(2.1, 0.32);
+    side.quadraticCurveTo(2.2, 0.78, 1.95, 0.86);
+    side.lineTo(1.05, 0.98);
+    side.lineTo(-1.95, 1.0);
+    side.quadraticCurveTo(-2.2, 0.8, -2.1, 0.32);
+    addCar(new THREE.ExtrudeGeometry(side, { depth: 1.7, bevelEnabled: true, bevelSize: 0.07, bevelThickness: 0.07, bevelSegments: 1 }).translate(0, 0, -0.85).rotateY(-Math.PI / 2), 0xffffff);
+    const cab = new THREE.Shape();
+    cab.moveTo(1.1, 0.95);
+    cab.lineTo(0.45, 1.48);
+    cab.lineTo(-1.1, 1.5);
+    cab.lineTo(-1.8, 0.98);
+    cab.closePath();
+    addCar(new THREE.ExtrudeGeometry(cab, { depth: 1.5, bevelEnabled: false }).translate(0, 0, -0.75).rotateY(-Math.PI / 2), 0x1a2026);
+    addCar(new THREE.BoxGeometry(1.42, 0.06, 1.5).translate(0, 1.51, -0.33), 0xffffff);
+    for (const x of [-0.82, 0.82]) {
+      for (const z of [-1.3, 1.3]) addCar(new THREE.CylinderGeometry(0.34, 0.34, 0.24, 12).rotateZ(Math.PI / 2).translate(x, 0.34, z), 0x15171a);
+    }
     const carGeo = mergeGeometries(carParts, false)!;
     for (const cp of carParts) cp.dispose();
 
-    const carMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.35, metalness: 0.28 });
+    const carMat = new THREE.MeshStandardMaterial({ color: 0xffffff, vertexColors: true, roughness: 0.35, metalness: 0.28 });
     this.ownedMaterials.push(carMat);
     const carPalette = [
       new THREE.Color(0xf4f6f8),
@@ -1746,6 +1663,8 @@ export class QngCityLandscapeAndNature {
 
     const carInst = new THREE.InstancedMesh(carGeo, carMat, this.carStates.length);
     carInst.name = 'QngCityTraffic';
+    carInst.castShadow = true;
+    carInst.frustumCulled = false; // xe di chuyển liên tục, hộp bao tính một lần sẽ sai
     for (let i = 0; i < this.carStates.length; i++) {
       carInst.setColorAt(i, carPalette[i % carPalette.length]);
     }
