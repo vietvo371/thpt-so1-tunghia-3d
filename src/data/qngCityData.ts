@@ -1,9 +1,10 @@
 import { CampusSpot } from './campusData';
 import type { QuizQuestion, WorldSpawn } from './minhDucData';
+import type { Tk1Era } from '../engine/qngcity/QngTraKhuc1Old';
 
 /**
  * Heroic opening viewpoint at Công Viên Ba Tơ promenade looking straight North (-Z)
- * through Bán Cầu Ánh Sáng, across Sông Trà Khúc, the 3 glowing rings of Cầu Trà Khúc 1,
+ * through Bán Cầu Ánh Sáng, across Sông Trà Khúc, Cầu Trà Khúc 1,
  * and up toward the volcanic trapezoid of Núi Thiên Ấn & 9-tier Tháp Xá Lợi!
  */
 export const QNG_CITY_SPAWN: WorldSpawn = {
@@ -89,7 +90,7 @@ export const QNG_CITY_SPOTS: CampusSpot[] = [
     shortLabel: 'Đài Mũi Thuyền',
     category: 'Góc nhìn toàn cảnh sông Trà',
     description:
-      'Boong tàu bê tông trắng vươn mũi qua bờ kè Trường Sa (Z=+44m), mở ra góc nhìn trọn vẹn cả 4 cây cầu bắc qua Sông Trà Khúc: Phước Lộc 3 vòm đỏ phía xa, Thạch Bích, Cầu Trà Khúc 1 "Bờ xe nước" 3 vòng thép, Trà Khúc 2 và đỉnh Núi Thiên Ấn.',
+      'Boong tàu bê tông trắng vươn mũi qua bờ kè Trường Sa (Z=+44m), mở ra góc nhìn trọn vẹn cả 4 cây cầu bắc qua Sông Trà Khúc: Phước Lộc 3 vòm đỏ phía xa, Thạch Bích, Cầu Trà Khúc 1, Trà Khúc 2 và đỉnh Núi Thiên Ấn.',
     memoryQuote: '"Một tầm nhìn ôm trọn cả Tứ cầu Sông Trà và ngọn Núi Thiên Ấn sừng sững giữa lòng thành phố!"',
     x: 14.0,
     y: 7.04,
@@ -115,17 +116,17 @@ export const QNG_CITY_SPOTS: CampusSpot[] = [
   {
     id: 'qng_cau_tra_khuc_1',
     group: 'outdoor',
-    title: 'Cầu Trà Khúc 1 — Biểu Tượng "Bờ Xe Nước" 3 Vòng Thép',
+    // Nội dung và vị trí do applyTk1Era() điền theo phiên bản cầu đang hiện
+    title: '',
     shortLabel: 'Cầu Trà Khúc 1',
-    category: 'Cây cầu biểu tượng 2026',
-    description:
-      'Cây cầu dây võng tự neo mang 3 vòng thép khổng lồ gợi nhớ hình ảnh Bờ xe nước truyền thống Sông Trà Khúc, nối liền bờ Nam Công Viên Ba Tơ sang bờ Bắc dẫn thẳng lên Núi Thiên Ấn.',
-    memoryQuote: '"Ba vòng thép Bờ xe nước rực sáng trên mặt Sông Trà — niềm tự hào mới của người dân Quảng Ngãi!"',
-    x: -35.8,
-    y: 9.84,
-    z: -30.0,
-    yaw: 0.36,
-    pitch: 0.12
+    category: '',
+    description: '',
+    memoryQuote: '',
+    x: 0,
+    y: 0,
+    z: 0,
+    yaw: 0,
+    pitch: 0
   },
   {
     id: 'qng_cau_tra_khuc_2',
@@ -136,7 +137,7 @@ export const QNG_CITY_SPOTS: CampusSpot[] = [
     description:
       'Cầu dầm hộp bê tông cong mềm mại trên trục QL1A với hàng cột đèn đôi chữ Y tỏa sáng trắng suốt đêm, nối trực tiếp khu trung tâm TP. Quảng Ngãi với tuyến đường Võ Nguyên Giáp (QL24B) dưới chân Núi Thiên Ấn.',
     memoryQuote: '"Qua Cầu Trà Khúc 2 trong làn gió sông mát lạnh, ngọn Thiên Ấn phẳng đỉnh hiện ra ngay trước mắt!"',
-    x: 70.0,
+    x: 75.9, // đi trên lề phải, tránh hàng cột đèn giữa cầu
     y: 9.54,
     z: -18.0,
     yaw: -0.22,
@@ -301,3 +302,29 @@ export const QNG_CITY_QUIZZES: QuizQuestion[] = [
       'Giếng trời atrium hình khuyên tai ba mấu Sa Huỳnh tôn vinh nền văn hóa khảo cổ 3.000 năm rực rỡ của vùng đất Quảng Ngãi!'
   }
 ];
+
+const TK1_CONTENT: Record<Tk1Era, Partial<CampusSpot>> = {
+  now: {
+    title: 'Cầu Trà Khúc 1 (1964) — Cây Cầu Hơn 60 Tuổi',
+    category: 'Đóng từ 18/10/2026',
+    description:
+      'Cầu đường bộ đầu tiên bắc qua Sông Trà Khúc, xây năm 1964, dài khoảng 640 m với 19 nhịp. Cầu đóng hoàn toàn từ 14h ngày 18/10/2026 để thi công cầu mới sát bên và sẽ được tháo dỡ sau khi cầu mới hoàn thành. Ngoài đời không còn qua lại được, nhưng trong game bạn vẫn có thể đi bộ dạo lại cầu cũ.',
+    memoryQuote: '"Bao thế hệ người Quảng Ngãi đã đi về trên cây cầu này."',
+    x: -40.3, y: 6.64, z: -30.0, yaw: 0.1, pitch: 0.04
+  },
+  future: {
+    title: 'Cầu Trà Khúc 1 Mới — Phối Cảnh "Bờ Xe Nước" 3 Vòng Thép',
+    category: 'Tương lai · đang thi công',
+    description:
+      'Phối cảnh cây cầu mới: cầu dây võng tự neo với 3 vòng thép gợi hình bờ xe nước đứng ngang cầu cho xe chui qua, phần cầu dài hơn 577 m, rộng 28 m. Khởi công ngày 8/10/2026, thời gian thi công dự kiến 18 tháng. Đây là hình ảnh tương lai, cầu hiện chưa hoàn thành.',
+    memoryQuote: '"Ba vòng bờ xe nước sẽ soi bóng xuống dòng Sông Trà."',
+    x: -44.8, y: 9.44, z: 10.0, yaw: 0.03, pitch: 0.16
+  }
+};
+
+/** Cập nhật điểm tham quan Cầu Trà Khúc 1 theo phiên bản đang hiện và trả về chính điểm đó. */
+export function applyTk1Era(era: Tk1Era): CampusSpot {
+  const spot = QNG_CITY_SPOTS.find((s) => s.id === 'qng_cau_tra_khuc_1')!;
+  return Object.assign(spot, TK1_CONTENT[era]);
+}
+applyTk1Era('now');
