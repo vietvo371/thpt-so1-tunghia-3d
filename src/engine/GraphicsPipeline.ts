@@ -239,6 +239,9 @@ function createCloudAndNightDomeMaterial(): THREE.ShaderMaterial {
       uCloudSunColor: { value: new THREE.Color('#ffffff') },
       uCloudShadeColor: { value: new THREE.Color('#89a8ce') },
       uHorizonColor: { value: new THREE.Color('#b7d8f4') },
+      uClear: { value: 0.0 },
+      uDayZenith: { value: new THREE.Color('#1560d0').multiplyScalar(1.25) },
+      uDayMid: { value: new THREE.Color('#4f9cf2').multiplyScalar(1.45) },
       uNightZenith: { value: new THREE.Color('#071024') },
       uNightHorizon: { value: new THREE.Color('#182a4c') }
     },
@@ -258,6 +261,9 @@ function createCloudAndNightDomeMaterial(): THREE.ShaderMaterial {
       uniform vec3 uCloudSunColor;
       uniform vec3 uCloudShadeColor;
       uniform vec3 uHorizonColor;
+      uniform float uClear;
+      uniform vec3 uDayZenith;
+      uniform vec3 uDayMid;
       uniform vec3 uNightZenith;
       uniform vec3 uNightHorizon;
 
@@ -341,6 +347,24 @@ function createCloudAndNightDomeMaterial(): THREE.ShaderMaterial {
           }
 
           gl_FragColor = vec4(skyCol, 1.0);
+          return;
+        }
+
+        // Trời nắng trong: nền trời xanh chuyển sắc liền mạch từ chân trời, mây tơi từng cụm
+        if (uClear > 0.5) {
+          float e = max(elev, 0.0);
+          vec3 sky = mix(uHorizonColor, uDayMid, smoothstep(0.0, 0.22, e));
+          sky = mix(sky, uDayZenith, smoothstep(0.12, 0.8, e));
+          float sc = max(dot(dir, normalize(uSunDir)), 0.0);
+          sky += vec3(1.0, 0.93, 0.80) * (pow(sc, 900.0) * 6.0 + pow(sc, 14.0) * 0.12);
+          if (elev > 0.02) {
+            vec2 cp = dir.xz / (elev + 0.22);
+            float cd = sampleCloudDensity(cp, uTime) * smoothstep(0.03, 0.20, elev);
+            float toward = sampleCloudDensity(cp + normalize(uSunDir.xz + vec2(0.0001)) * 0.24, uTime);
+            float l = clamp(1.0 - (toward - cd) * 1.6, 0.35, 1.0);
+            sky = mix(sky, mix(uCloudShadeColor, uCloudSunColor, l) * 1.9, cd * 0.92);
+          }
+          gl_FragColor = vec4(sky, 1.0);
           return;
         }
 
@@ -462,6 +486,11 @@ export class GraphicsPipeline {
   private activeSamples = 2;
   private dprOverride: number | null = null;
   private lastEnvBlend = -1;
+  private cityShadowHalf = 0;
+  public readonly citySunDir = new THREE.Vector3(0, 1, 0);
+  private readonly tmpRight = new THREE.Vector3();
+  private readonly tmpUp = new THREE.Vector3();
+  private readonly tmpFocus = new THREE.Vector3();
 
   constructor(
     container: HTMLElement,
@@ -643,6 +672,37 @@ export class GraphicsPipeline {
     this.bloomPass.enabled = cfg.bloomAllowed && this.mood !== 'sunny_day';
   }
 
+  /**
+   * Vùng đổ bóng chạy theo người chơi trong map TP. Quảng Ngãi. Tâm vùng được làm tròn theo
+   * từng điểm ảnh của shadow map để mép bóng không rung khi di chuyển.
+   */
+  public setCityShadowFocus(x: number, y: number, z: number, half: number): void {
+    const sun = this.sunLight;
+    const cam = sun.shadow.camera;
+    if (half !== this.cityShadowHalf) {
+      this.cityShadowHalf = half;
+      cam.left = cam.bottom = -half;
+      cam.right = cam.top = half;
+      cam.near = 10;
+      cam.far = 1500;
+      cam.updateProjectionMatrix();
+      const texel = (half * 2) / sun.shadow.mapSize.x;
+      sun.shadow.normalBias = Math.min(0.4, texel * 0.6);
+    }
+    const dir = this.citySunDir;
+    const right = this.tmpRight.set(dir.z, 0, -dir.x).normalize();
+    const up = this.tmpUp.crossVectors(dir, right);
+    const step = (half * 2) / sun.shadow.mapSize.x;
+    const c = this.tmpFocus.set(x, y, z);
+    const r = c.dot(right);
+    const u = c.dot(up);
+    c.addScaledVector(right, Math.round(r / step) * step - r);
+    c.addScaledVector(up, Math.round(u / step) * step - u);
+    sun.target.position.copy(c);
+    sun.target.updateMatrixWorld();
+    sun.position.copy(c).addScaledVector(dir, 700);
+  }
+
   public requestShadowUpdate(): void {
     this.shadowFrameCounter = 0;
     this.renderer.shadowMap.needsUpdate = true;
@@ -662,14 +722,7 @@ export class GraphicsPipeline {
       this.campusCenter.set(45, 16, 40);
       this.fogDensityScale = 0.30;
 
-      const d = 210;
-      this.sunLight.shadow.camera.left = -d;
-      this.sunLight.shadow.camera.right = d;
-      this.sunLight.shadow.camera.top = d;
-      this.sunLight.shadow.camera.bottom = -d;
-      this.sunLight.shadow.camera.near = 10;
-      this.sunLight.shadow.camera.far = 680;
-      this.sunLight.shadow.camera.updateProjectionMatrix();
+      this.cityShadowHalf = 0; // vùng đổ bóng của map này do setCityShadowFocus() quản lý
 
       this.gtaoPass.setSceneClipBox(
         new THREE.Box3(new THREE.Vector3(-390, -10, -410), new THREE.Vector3(390, 120, 460))
@@ -739,6 +792,7 @@ export class GraphicsPipeline {
         this.sunLight.shadow.map.dispose();
         this.sunLight.shadow.map = null;
       }
+      this.cityShadowHalf = 0;
       this.sunLight.shadow.normalBias = cfg.shadowSize <= 1024 ? 0.042 : cfg.shadowSize <= 2048 ? 0.03 : 0.024;
     }
 
@@ -857,6 +911,7 @@ export class GraphicsPipeline {
   public setMood(mood: CampusMood): void {
     this.mood = mood;
     this.nightFactor = CAMPUS_MOODS[mood].nightFactor;
+    this.cloudMat.uniforms.uClear.value = 0.0;
 
     const sunOffset = new THREE.Vector3();
     let skyParams = {
@@ -895,6 +950,19 @@ export class GraphicsPipeline {
       this.bloomPass.threshold = 1.22;
       this.renderer.toneMappingExposure = 1.07;
       this.scene.environmentIntensity = 0.47;
+
+      if (this.activeWorldId === 'tpquangngai') {
+        this.skyMesh.visible = false;
+        this.cloudMat.uniforms.uClear.value = 1.0;
+        this.cloudMat.uniforms.uCoverage.value = 0.55;
+        this.cloudMat.uniforms.uDayMid.value.set('#4f9cf2').multiplyScalar(1.45);
+        this.cloudMat.uniforms.uDayZenith.value.set('#1560d0').multiplyScalar(1.25);
+        this.cloudMat.uniforms.uHorizonColor.value.set('#8cc6ff').multiplyScalar(1.3);
+        this.fog.color.set('#9fcffa');
+        this.renderer.toneMappingExposure = 1.24;
+        this.gradePass.uniforms.uSaturation.value = 1.3;
+        this.gradePass.uniforms.uContrast.value = 1.13;
+      }
 
       this.gradePass.uniforms.uContrast.value = 1.045;
       this.gradePass.uniforms.uSaturation.value = 1.06;
@@ -937,6 +1005,21 @@ export class GraphicsPipeline {
       this.bloomPass.threshold = 1.05;
       this.renderer.toneMappingExposure = 1.02;
       this.scene.environmentIntensity = 0.38;
+
+      if (this.activeWorldId === 'tpquangngai') {
+        // Hoàng hôn: chân trời cam, giữa trời hồng tím, đỉnh trời xanh thẫm
+        const u = this.cloudMat.uniforms;
+        this.skyMesh.visible = false;
+        u.uClear.value = 1.0;
+        u.uCoverage.value = 0.50;
+        u.uHorizonColor.value.set('#ffb060').multiplyScalar(1.5);
+        u.uDayMid.value.set('#e58a78').multiplyScalar(1.15);
+        u.uDayZenith.value.set('#3d62ab');
+        u.uCloudSunColor.value.set('#ffc890');
+        u.uCloudShadeColor.value.set('#a8627a');
+        this.fog.color.set('#e8a878');
+        this.renderer.toneMappingExposure = 1.16;
+      }
 
       this.gradePass.uniforms.uContrast.value = 1.055;
       this.gradePass.uniforms.uSaturation.value = 1.08;
@@ -983,6 +1066,7 @@ export class GraphicsPipeline {
     this.sunLight.target.updateMatrixWorld();
 
     const sunDir = sunOffset.clone().normalize();
+    this.citySunDir.copy(sunDir);
     this.skyMesh.material.uniforms.turbidity.value = skyParams.turbidity;
     this.skyMesh.material.uniforms.rayleigh.value = skyParams.rayleigh;
     this.skyMesh.material.uniforms.mieCoefficient.value = skyParams.mieCoefficient;
@@ -1005,6 +1089,7 @@ export class GraphicsPipeline {
     const t = Math.max(0, Math.min(1, tRaw));
     this.mood = t > 0.5 ? 'golden_hour' : 'sunny_day';
     this.nightFactor = t * 0.22;
+    this.cloudMat.uniforms.uClear.value = 0.0;
 
     const sunOffset = new THREE.Vector3(-82, 106, 88).lerp(new THREE.Vector3(-130, 44, 74), t);
     const sunScale = this.activeWorldId === 'chuaminhduc' ? 1.65 : 1.0;
