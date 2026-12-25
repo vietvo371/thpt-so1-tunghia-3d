@@ -1563,3 +1563,22 @@ button.glass-pill:active {
     max-height: 88dvh;
   }
 }
+
+/* Nút đổi cầu Trà Khúc 1 hiện tại / tương lai */
+.tk1-pill {
+  font-size: 0.69rem;
+  font-weight: 700;
+  white-space: nowrap;
+  align-self: flex-start;
+}
+
+.tk1-drawer-btn {
+  width: 100%;
+  margin-top: 6px;
+}
+
+@media (max-width: 880px), (max-height: 500px) {
+  .tk1-pill {
+    display: none !important;
+  }
+}
