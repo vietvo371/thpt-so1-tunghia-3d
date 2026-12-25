@@ -21,6 +21,10 @@
       content="Dạo TP. Quảng Ngãi bằng 3D ngay trên trình duyệt: sông Trà, cầu Trà Khúc 1 cũ và cầu mới theo phối cảnh, núi Thiên Ấn. Có thêm Trường THPT Số 1 Tư Nghĩa (12A08 K43) và Chùa Minh Đức."
     />
     <meta property="og:url" content="https://quangngai3d.wdev.io.vn/" />
+    <meta property="og:image" content="https://quangngai3d.wdev.io.vn/og.jpg" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta name="twitter:image" content="https://quangngai3d.wdev.io.vn/og.jpg" />
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:title" content="Quảng Ngãi 3D — Sông Trà · Cầu Trà Khúc · Núi Thiên Ấn" />
     <meta
@@ -40,6 +44,45 @@
     />
   </head>
   <body>
+    <!-- Màn hình chờ: hiện tới khi bản đồ vẽ xong khung hình đầu, hoặc báo lỗi rõ ràng -->
+    <style>
+      #boot{position:fixed;inset:0;z-index:9999;display:grid;place-items:center;background:#10233f;color:#fff;font-family:'Be Vietnam Pro',system-ui,sans-serif;text-align:center;padding:24px;transition:opacity .5s}
+      #boot.out{opacity:0;pointer-events:none}
+      #boot b{display:block;font-size:30px;font-weight:800}
+      #boot p{margin:10px auto 0;max-width:340px;font-size:15px;line-height:1.5;color:#c9d8ee}
+      #boot i{display:block;width:34px;height:34px;margin:20px auto 0;border:3px solid #ffffff33;border-top-color:#ff8a65;border-radius:50%;animation:bootspin .9s linear infinite}
+      #boot a{display:inline-block;margin-top:18px;padding:12px 22px;border-radius:999px;background:#ff8a65;color:#10233f;font-weight:700;text-decoration:none}
+      #boot.err i,#boot:not(.err) a{display:none}
+      @keyframes bootspin{to{transform:rotate(1turn)}}
+    </style>
+    <div id="boot"><div><b>Quảng Ngãi 3D</b><p id="boot-msg">Đang dựng bản đồ, đợi xíu nha…</p><i></i><a href="">Tải lại</a></div></div>
+    <script>
+      (function () {
+        var fail = function (m) {
+          var b = document.getElementById('boot');
+          if (!b || b.classList.contains('out')) return;
+          b.classList.add('err');
+          document.getElementById('boot-msg').textContent = m;
+        };
+        var gl = null;
+        try { gl = document.createElement('canvas').getContext('webgl2'); } catch (e) {}
+        window.__bootFail = fail;
+        if (!gl) {
+          window.__noGl = true;
+          fail('Trình duyệt này chưa bật đồ hoạ 3D nên không mở được bản đồ. Bạn mở link bằng Chrome hoặc Safari bản mới giúp mình nha.');
+        } else {
+          var x = gl.getExtension('WEBGL_lose_context');
+          if (x) x.loseContext();
+        }
+        var err = function (e) {
+          // Font hay ảnh lỗi thì bỏ qua, chỉ báo khi chính chương trình không tải được
+          if (window.__noGl || (e.target && e.target.tagName && e.target.tagName !== 'SCRIPT')) return;
+          fail('Tải bản đồ chưa được. Bạn kiểm tra mạng rồi bấm Tải lại nha.');
+        };
+        window.addEventListener('error', err, true);
+        window.addEventListener('unhandledrejection', err);
+      })();
+    </script>
     <div id="scene-root"></div>
     <div id="camera-flash" class="camera-flash"></div>
 

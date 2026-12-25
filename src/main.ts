@@ -1563,6 +1563,7 @@ if (tourMode) {
 
 if (initialWorldId === 'tunghia1') {
   mountSchoolWorld();
+  document.title = 'Trường THPT Số 1 Tư Nghĩa 3D — 12A08 K43 · 2026';
   syncHud();
 } else if (initialWorldId === 'tpquangngai') {
   syncHud();
@@ -1953,7 +1954,18 @@ function animate(now: number) {
   cityShadowSkip = activeWorldId === 'tpquangngai' && !cityShadowSkip;
   if (!cityShadowSkip) pipeline.requestShadowUpdate();
   pipeline.render();
+  if (bootFrames < 3 && (qngCityRuntime || minhDucRuntime || schoolRuntime) && ++bootFrames === 3) hideBoot();
 }
+
+// Bỏ màn hình chờ khi bản đồ đã vẽ được vài khung hình
+let bootFrames = 0;
+function hideBoot(): void {
+  const boot = document.getElementById('boot');
+  if (!boot) return;
+  boot.classList.add('out');
+  window.setTimeout(() => boot.remove(), 600);
+}
+if (tourMode) document.getElementById('boot')?.remove();
 
 if (!tourManual) {
   requestAnimationFrame(animate);
